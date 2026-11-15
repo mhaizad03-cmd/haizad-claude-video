@@ -1,0 +1,41 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Montserrat", sans-serif; }
+    #s4-wrap { position: absolute; inset: 0; }
+    #s4-chip { position: absolute; left: 310px; top: 260px; width: 340px; height: 100px; background: linear-gradient(90deg, #b5001c, #ff2a3d); transform: skewX(-12deg); border-radius: 10px; box-shadow: 0 0 30px rgba(255,42,61,0.6); }
+    #s4-chip span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-style: italic; font-size: 64px; letter-spacing: 0.02em; }
+    #s4-glow { position: absolute; left: 100px; top: 720px; width: 480px; height: 80px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(63,210,255,0.85) 0%, rgba(63,120,255,0.35) 45%, rgba(0,0,0,0) 72%); }
+    #s4-ps5 { position: absolute; left: 120px; top: 390px; width: 440px; }
+    #s4-plus { position: absolute; left: 560px; top: 500px; width: 80px; text-align: center; font-weight: 900; font-size: 120px; color: #fff; line-height: 1; text-shadow: 0 6px 0 #0a1450, 0 0 22px rgba(5,10,40,0.85); }
+    #s4-gta { position: absolute; left: 640px; top: 450px; width: 260px; }
+    .s4-t { position: absolute; text-align: center; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 1; text-shadow: 0 8px 0 #0a1450, 0 0 22px rgba(5,10,40,0.85), 0 0 30px rgba(63,210,255,0.3); }
+    #s4-l1 { left: 130px; width: 640px; top: 880px; font-size: 92px; color: #fff; }
+    #s4-l2 { left: 130px; width: 640px; top: 995px; font-size: 76px; color: #fff; }
+    #s4-l2 b { color: #ffd400; }
+    .w { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="s4" data-width="1080" data-height="1920">
+    <div id="s4-wrap">
+      <div id="s4-chip"><span>ADD-ON</span></div>
+      <div id="s4-glow"></div>
+      <img id="s4-ps5" src="assets/cut_ps5.png" alt="PS5 Slim" />
+      <div id="s4-plus">+</div>
+      <img id="s4-gta" src="assets/f_gta.png" alt="GTA VI" />
+      <div id="s4-l1" class="s4-t"><span class="w">PS5</span> <span class="w">Slim</span></div>
+      <div id="s4-l2" class="s4-t"><span class="w">+ GTA VI</span><br /><b class="w">PERCUMA</b></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s4-chip", { scale: 0, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.4, ease: "back.out(2)" }, 0.08);
+    tl.fromTo("#s4-glow", { scaleX: 0.2, opacity: 0 }, { scaleX: 1, opacity: 1, duration: 0.5, ease: "expo.out" }, 0.25);
+    tl.fromTo("#s4-ps5", { y: 700, filter: "blur(14px)" }, { y: 0, filter: "blur(0px)", duration: 0.55, ease: "expo.out" }, 0.25);
+    tl.fromTo("#s4-plus", { scale: 0 }, { scale: 1, duration: 0.35, ease: "back.out(2.2)" }, 1.0);
+    tl.fromTo("#s4-gta", { scale: 1.8, opacity: 0, filter: "blur(14px)", rotation: 6 }, { scale: 1, opacity: 1, filter: "blur(0px)", rotation: 0, duration: 0.25, ease: "expo.out" }, 1.3);
+    tl.fromTo("#s4-l1 .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.08, ease: "power4.out" }, 1.65);
+    tl.fromTo("#s4-l2 .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.1, ease: "power4.out" }, 1.85);
+    // push into the riser, then out
+    tl.to("#s4-wrap", { scale: 1.12, opacity: 0, filter: "blur(10px)", duration: 0.3, ease: "power3.in" }, 3.08);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

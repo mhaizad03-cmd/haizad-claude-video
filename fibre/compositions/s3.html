@@ -1,0 +1,57 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Montserrat", sans-serif; overflow: hidden; }
+    #s3-streaks { position: absolute; inset: 0; }
+    .s3-st { position: absolute; top: 0; border-radius: 6px; opacity: 0.85; }
+    #s3-wrap { position: absolute; inset: 0; }
+    .s3-t { position: absolute; text-align: center; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 0.95; letter-spacing: -0.01em; text-shadow: 0 8px 0 #0a1450, 0 0 22px rgba(5,10,40,0.85), 0 0 36px rgba(63,210,255,0.35); }
+    #s3-kick { left: 130px; width: 700px; top: 330px; font-size: 54px; color: #3fd2ff; }
+    #s3-l1 { left: 130px; width: 700px; top: 440px; font-size: 96px; color: #ffffff; text-transform: none; }
+    #s3-l2 { left: 130px; width: 700px; top: 560px; font-size: 124px; color: #ffd400; }
+    #s3-sub { left: 130px; width: 640px; top: 880px; font-size: 60px; color: #ffffff; text-transform: none; font-style: normal; text-shadow: 0 5px 0 #0a1450, 0 0 22px rgba(5,10,40,0.85); }
+    .w { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="s3" data-width="1080" data-height="1920">
+    <div id="s3-streaks" data-layout-ignore>
+<div class="s3-st" id="s3-st0" style="left:683px;width:4px;height:462px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+<div class="s3-st" id="s3-st1" style="left:168px;width:3px;height:447px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+<div class="s3-st" id="s3-st2" style="left:1059px;width:4px;height:279px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+<div class="s3-st" id="s3-st3" style="left:908px;width:8px;height:295px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffffff)"></div>
+<div class="s3-st" id="s3-st4" style="left:205px;width:8px;height:290px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+<div class="s3-st" id="s3-st5" style="left:477px;width:3px;height:555px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffd400)"></div>
+<div class="s3-st" id="s3-st6" style="left:121px;width:4px;height:283px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffffff)"></div>
+<div class="s3-st" id="s3-st7" style="left:613px;width:8px;height:333px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+<div class="s3-st" id="s3-st8" style="left:651px;width:4px;height:312px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffffff)"></div>
+<div class="s3-st" id="s3-st9" style="left:782px;width:3px;height:540px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+<div class="s3-st" id="s3-st10" style="left:142px;width:4px;height:514px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffd400)"></div>
+<div class="s3-st" id="s3-st11" style="left:663px;width:8px;height:559px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffd400)"></div>
+<div class="s3-st" id="s3-st12" style="left:760px;width:6px;height:387px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffffff)"></div>
+<div class="s3-st" id="s3-st13" style="left:519px;width:3px;height:554px;background:linear-gradient(180deg,rgba(0,0,0,0),#7a5cff)"></div>
+<div class="s3-st" id="s3-st14" style="left:1033px;width:6px;height:489px;background:linear-gradient(180deg,rgba(0,0,0,0),#7a5cff)"></div>
+<div class="s3-st" id="s3-st15" style="left:169px;width:3px;height:522px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffd400)"></div>
+<div class="s3-st" id="s3-st16" style="left:357px;width:6px;height:337px;background:linear-gradient(180deg,rgba(0,0,0,0),#ffd400)"></div>
+<div class="s3-st" id="s3-st17" style="left:883px;width:3px;height:602px;background:linear-gradient(180deg,rgba(0,0,0,0),#3fd2ff)"></div>
+    </div>
+    <div id="s3-wrap">
+      <div id="s3-kick" class="s3-t"><span class="w">Gaming</span> <span class="w">atas</span> <span class="w">Fibre</span></div>
+      <div id="s3-l1" class="s3-t">CelcomDigi</div>
+      <div id="s3-l2" class="s3-t">ONE PRO</div>
+      <div id="s3-sub" class="s3-t">Kini boleh<br /><b style="color:#ffd400">Add-On PS5</b></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // speed streaks: deterministic stagger, finite repeats
+    document.querySelectorAll(".s3-st").forEach((el, i) => {
+      const d = 0.32 + (i % 5) * 0.06;
+      tl.fromTo(el, { y: -700 }, { y: 2100, duration: d, ease: "none", repeat: Math.ceil(3 / d), }, (i * 0.137) % d);
+    });
+    tl.fromTo("#s3-kick .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.08, ease: "power4.out" }, 0.1);
+    tl.fromTo("#s3-l1", { x: -900, opacity: 0, filter: "blur(14px)" }, { x: 0, opacity: 1, filter: "blur(0px)", duration: 0.4, ease: "expo.out" }, 0.4);
+    tl.fromTo("#s3-l2", { scale: 1.8, opacity: 0, filter: "blur(14px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "expo.out" }, 0.75);
+    tl.fromTo("#s3-sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 1.3);
+    // zoom-through into the add-on
+    tl.to("#s3-wrap", { scale: 3.2, opacity: 0, filter: "blur(10px)", duration: 0.35, ease: "power3.in", transformOrigin: "45% 940px" }, 2.62);
+    window.__timelines["s3"] = tl;
+  </script>
+</template>

@@ -1,0 +1,32 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Montserrat", sans-serif; }
+    #s2-wrap { position: absolute; inset: 0; }
+    #s2-pd { position: absolute; left: 375px; top: 250px; width: 210px; }
+    #s2-head { position: absolute; left: 130px; top: 400px; width: 700px; }
+    #s2-new { position: absolute; left: 270px; top: 630px; width: 420px; }
+    #s2-date { position: absolute; left: 130px; top: 790px; width: 640px; }
+    #s2-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1080" data-height="1920">
+    <div id="s2-wrap">
+      <img id="s2-pd" src="assets/f_playdays.png" alt="Play Days 13.11 - 16.12" />
+      <img id="s2-head" src="assets/f_headline.png" alt="Special Pre-Launch" />
+      <img id="s2-new" src="assets/crop_newupdate.png" alt="New Update" />
+      <img id="s2-date" src="assets/f_datebanner.png" alt="All CD Store in Peninsular Malaysia effective from 13th Nov 2026" />
+    </div>
+    <div id="s2-flash"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s2-head", { scale: 1.7, opacity: 0, filter: "blur(14px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "expo.out" }, 0.0);
+    tl.fromTo("#s2-flash", { opacity: 0.55 }, { opacity: 0, duration: 0.25, ease: "power2.out" }, 0.07);
+    tl.fromTo("#s2-wrap", { y: 0 }, { y: 0, keyframes: [{ y: 14, duration: 0.04 }, { y: -10, duration: 0.04 }, { y: 6, duration: 0.04 }, { y: 0, duration: 0.05 }] }, 0.08);
+    tl.fromTo("#s2-pd", { scale: 0, rotation: -10 }, { scale: 1, rotation: 0, duration: 0.45, ease: "back.out(1.8)" }, 0.3);
+    tl.fromTo("#s2-new", { clipPath: "inset(0% 100% 0% 0%)", x: -40 }, { clipPath: "inset(0% 0% 0% 0%)", x: 0, duration: 0.3, ease: "power3.out" }, 0.55);
+    tl.fromTo("#s2-date", { clipPath: "inset(0% 0% 0% 100%)", x: 40 }, { clipPath: "inset(0% 0% 0% 0%)", x: 0, duration: 0.35, ease: "power3.out" }, 0.85);
+    // whip up
+    tl.to("#s2-wrap", { y: -520, opacity: 0, filter: "blur(16px)", duration: 0.25, ease: "power3.in" }, 2.12);
+    window.__timelines["s2"] = tl;
+  </script>
+</template>

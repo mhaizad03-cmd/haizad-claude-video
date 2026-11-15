@@ -1,0 +1,26 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Montserrat", sans-serif; }
+    #s6-pd { position: absolute; left: 320px; top: 250px; width: 320px; }
+    .s6-t { position: absolute; text-align: center; font-weight: 900; font-style: italic; line-height: 1.02; text-shadow: 0 7px 0 #0a1450, 0 0 22px rgba(5,10,40,0.85); }
+    #s6-l1 { left: 130px; width: 700px; top: 500px; font-size: 86px; color: #fff; text-transform: uppercase; }
+    #s6-l1 b { color: #ffd400; }
+    #s6-l2 { left: 130px; width: 640px; top: 870px; font-size: 46px; color: #ffffff; font-style: normal; font-weight: 800; }
+    #s6-cta { position: absolute; left: 150px; top: 1010px; width: 600px; height: 116px; border-radius: 58px; background: #ffd400; box-shadow: 0 10px 0 #a77a00, 0 0 50px rgba(255,212,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 900; font-style: italic; color: #111; text-transform: uppercase; white-space: nowrap; text-align: center; }
+    .w { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1080" data-height="1920">
+    <img id="s6-pd" src="assets/f_playdays.png" alt="Play Days 13.11 - 16.12" />
+    <div id="s6-l1" class="s6-t"><span class="w">Dapatkan</span> <span class="w">di</span><br /><b class="w">CD</b> <b class="w">Store</b></div>
+    <div id="s6-l2" class="s6-t">Semenanjung Malaysia<br />mulai 13 Nov 2026</div>
+    <div id="s6-cta">Jom upgrade sekarang</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s6-pd", { scale: 0.3, rotation: -10, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.05);
+    tl.fromTo("#s6-l1 .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.08, ease: "power4.out" }, 0.25);
+    tl.fromTo("#s6-l2", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0.5);
+    tl.fromTo("#s6-cta", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(2)" }, 0.62);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

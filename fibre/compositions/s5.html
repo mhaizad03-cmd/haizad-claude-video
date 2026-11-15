@@ -1,0 +1,41 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Montserrat", sans-serif; }
+    #s5-wrap { position: absolute; inset: 0; }
+    .s5-t { position: absolute; text-align: center; font-weight: 900; font-style: italic; line-height: 1; text-shadow: 0 6px 0 #0a1450, 0 0 22px rgba(5,10,40,0.85); }
+    #s5-top { left: 130px; width: 700px; top: 280px; font-size: 60px; color: #fff; text-transform: uppercase; }
+    #s5-pill { position: absolute; left: 150px; top: 380px; width: 680px; height: 360px; border-radius: 40px; background: linear-gradient(180deg, #ffe44d 0%, #ffd400 55%, #f2b600 100%); transform: skewX(-8deg); box-shadow: 0 16px 0 #a77a00, 0 0 70px rgba(255,212,0,0.55); }
+    #s5-rm { position: absolute; left: 200px; top: 450px; font-size: 100px; font-weight: 900; font-style: italic; color: #111; line-height: 1; }
+    #s5-num { position: absolute; left: 360px; top: 410px; width: 440px; text-align: center; font-size: 280px; font-weight: 900; font-style: italic; color: #111; line-height: 1; letter-spacing: -0.03em; }
+    #s5-per { position: absolute; left: 190px; top: 600px; font-size: 54px; font-weight: 800; font-style: italic; color: #111; line-height: 1; }
+    #s5-easy { left: 130px; width: 640px; top: 880px; font-size: 56px; color: #fff; }
+    #s5-plan { left: 130px; width: 640px; top: 970px; font-size: 40px; color: #ffffff; white-space: nowrap; font-style: normal; font-weight: 800; }
+    #s5-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="s5" data-width="1080" data-height="1920">
+    <div id="s5-wrap">
+      <div id="s5-top" class="s5-t">Add-On PS5 hanya</div>
+      <div id="s5-pill"></div>
+      <div id="s5-rm">RM</div>
+      <div id="s5-num">46</div>
+      <div id="s5-per">/bulan</div>
+      <div id="s5-easy" class="s5-t">dengan Easy360</div>
+      <div id="s5-plan" class="s5-t">Pelan CelcomDigi One Pro</div>
+    </div>
+    <div id="s5-flash"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s5-flash", { opacity: 0 }, { opacity: 1, duration: 0.18, ease: "power2.in" }, 0.02);
+    tl.to("#s5-flash", { opacity: 0, duration: 0.35, ease: "power2.out" }, 0.2);
+    tl.fromTo("#s5-pill", { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(1.7)" }, 0.18);
+    tl.fromTo("#s5-num", { scale: 2.2, opacity: 0, filter: "blur(16px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "expo.out" }, 0.22);
+    tl.fromTo(["#s5-rm", "#s5-per"], { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.25, stagger: 0.08, ease: "expo.out" }, 0.38);
+    tl.fromTo("#s5-wrap", { y: 0 }, { y: 0, keyframes: [{ y: 16, duration: 0.04 }, { y: -10, duration: 0.04 }, { y: 5, duration: 0.04 }, { y: 0, duration: 0.05 }] }, 0.24);
+    tl.fromTo("#s5-top", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0.45);
+    tl.fromTo("#s5-easy", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0.52);
+    tl.fromTo("#s5-plan", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0.6);
+    tl.to("#s5-wrap", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 2.3);
+    window.__timelines["s5"] = tl;
+  </script>
+</template>
