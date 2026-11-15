@@ -1,4 +1,4 @@
-# .media · 18 assets
+# .media · 21 assets
 
 id         type   dur   dims       path                          description
 image_001  image  —     —          assets/crop_controller.png    crop controller
@@ -19,3 +19,6 @@ image_009  image  —     483×419    .media/images/image_009.jpg   white game c
 image_010  image  —     345×287    .media/images/image_010.webp  playstation 5 console
 image_011  image  —     768×480    .media/images/image_011.png   modern tv cabinet with console and router
 image_012  image  —     490×365    .media/images/image_012.jpg   living room tv unit neon
+image_013  image  —     2000×1125  .media/images/image_013.jpg   young adult man playing video games excited face
+image_014  image  —     626×417    .media/images/image_014.jpg   man gamer holding controller close up face
+image_015  image  —     1125×750   .media/images/image_015.jpg   asian man playing console game night
