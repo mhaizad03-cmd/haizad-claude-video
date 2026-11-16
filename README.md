@@ -21,5 +21,6 @@ python3 build/render.py build/video_silent.mp4   # frames -> silent video
 python3 build/music.py                           # original synthesized music bed + SFX
 # then mix assets/vo.mp3 + build/music.wav and mux (see commit history for ffmpeg command)
 ```
+- Voice-over = `assets/vo_hook.mp3` (0.3s, hook line) + `assets/vo.mp3` from 2.1s onward (at 2.4s)
 - `assets/` – actor reference crop, AI-generated scene stills, Malay voice-over, Poppins fonts (OFL)
 - All on-screen text, panels and motion graphics are rendered in code so copy is exact.
