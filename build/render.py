@@ -268,9 +268,9 @@ P = {k: load_photo(v) for k, v in dict(s1="s1_hook.png", s2="s2_offer.png", fam=
 BG = load_photo("bg_brand.png", grade=False)
 
 T = {}
-T["s1a"] = text_img("MASIH BAYAR", F(900, True, 112), WHITE)
-T["s1b"] = text_img("BIL INTERNET", F(900, True, 112), WHITE)
-T["s1c"] = pill_img("SETIAP BULAN?", F(900, True, 104), skew=-0.12)
+T["s1a"] = text_img("MASIH MENGALAMI", F(900, True, 100), WHITE)
+T["s1b"] = text_img("GANGGUAN", F(900, True, 124), WHITE)
+T["s1c"] = pill_img("INTERNET?", F(900, True, 110), skew=-0.12)
 T["s2a"] = text_img("ADA PROMOSI", F(900, True, 122), WHITE)
 T["s2b"] = pill_img("MENARIK!", F(900, True, 132), skew=-0.12)
 T["wm"] = wordmark(70)

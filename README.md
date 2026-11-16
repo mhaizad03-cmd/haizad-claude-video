@@ -6,7 +6,7 @@ Final video: `output/CelcomDigi_Fibre_TikTok_20s.mp4`
 
 | Time | Scene |
 |---|---|
-| 0–3s | Hook – "MASIH BAYAR BIL INTERNET SETIAP BULAN?" |
+| 0–3s | Hook – "MASIH MENGALAMI GANGGUAN INTERNET?" |
 | 3–5s | "ADA PROMOSI MENARIK!" |
 | 5–8s | PERCUMA BIL 3 BULAN! – untuk pelan 300Mbps & 500Mbps |
 | 8–11s | Plan panels 300Mbps / 500Mbps – RM0, 3 bulan pertama |
