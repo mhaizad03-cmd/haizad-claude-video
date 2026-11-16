@@ -307,13 +307,12 @@ def brand_bg(t, zoom0=1.0, rate=0.03):
 # ---------------------------------------------------------------- scenes
 def scene1(t):  # 0–3  hook
     lt = t
-    z = 1.0 + 0.16 * ease_io(clamp(lt / 3))
+    z = 1.0 + 0.09 * ease_io(clamp(lt / 3))
     shake = 0.004 * math.sin(lt * 9) + 0.003 * math.sin(lt * 15.7)
-    fr = grade_frame(camera(P["s1"], z, 0.5, 0.44, shake, 0.002 * math.cos(lt * 11))).convert("RGBA")
-    burst(fr, 790, 330, lt, 0.5, color=(255, 60, 60), n=7, r0=60, r1=130)
-    slide(fr, T["s1a"], W / 2, 1420, lt, 0.25, frm=(-120, 0))
-    slide(fr, T["s1b"], W / 2, 1535, lt, 0.4, frm=(120, 0))
-    pop(fr, T["s1c"], W / 2, 1670, lt, 0.7)
+    fr = grade_frame(camera(P["s1"], z, 0.5, 0.50, shake, 0.002 * math.cos(lt * 11))).convert("RGBA")
+    slide(fr, T["s1a"], W / 2, 175, lt, 0.25, frm=(-120, 0))
+    slide(fr, T["s1b"], W / 2, 290, lt, 0.4, frm=(120, 0))
+    pop(fr, T["s1c"], W / 2, 422, lt, 0.7)
     return fr
 
 def scene2(t):  # 3–5  introduce
