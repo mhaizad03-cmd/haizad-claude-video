@@ -1,8 +1,8 @@
 # haizad-claude-video
 
-## CelcomDigi Fibre – TikTok ad (20s, 9:16, 1080x1920)
+## CelcomDigi Fibre – TikTok ad (22s, 9:16, 1080x1920)
 
-Final video: `output/CelcomDigi_Fibre_TikTok_20s.mp4`
+Final video: `output/CelcomDigi_Fibre_TikTok_22s.mp4`
 
 | Time | Scene |
 |---|---|
@@ -13,7 +13,7 @@ Final video: `output/CelcomDigi_Fibre_TikTok_20s.mp4`
 | 11–14s | Lifestyle: family / gaming / 4K streaming + benefits |
 | 14–16s | Powered by WiFi 7 router |
 | 16–18s | CTA – "Jom daftar CelcomDigi Fibre sekarang!" |
-| 18–20s | End card + "Tertakluk kepada terma dan syarat." |
+| 18–22s | End card + "Jemput datang ke CelcomDigi Store Kuantan" + "Tertakluk kepada terma dan syarat." |
 
 ### Rebuild
 ```

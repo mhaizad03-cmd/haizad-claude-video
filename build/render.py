@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A = lambda p: os.path.join(ROOT, "assets", p)
-W, H, FPS, DUR = 1080, 1920, 30, 20.0
+W, H, FPS, DUR = 1080, 1920, 30, 22.0
 NF = int(DUR * FPS)
 
 BLUE = (12, 46, 170); DEEP = (5, 20, 90); YEL = (255, 212, 0); CYAN = (70, 200, 255)
@@ -260,6 +260,33 @@ def wordmark(size=66):
     # Plain text wordmark (no logo artwork is reproduced)
     return text_img("CelcomDigi", F(700, False, size), WHITE, shadow=True)
 
+
+def pin_icon(size=120):
+    im = Image.new("RGBA", (size + 40, int(size * 1.35) + 40), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cx, r = 20 + size / 2, size / 2
+    d.ellipse((20, 20, 20 + size, 20 + size), fill=YEL)
+    d.polygon([(cx - r * 0.72, 20 + r * 1.45), (cx + r * 0.72, 20 + r * 1.45), (cx, 20 + size * 1.35)], fill=YEL)
+    d.ellipse((cx - r * 0.4, 20 + r - r * 0.4, cx + r * 0.4, 20 + r + r * 0.4), fill=NAVY)
+    return im
+
+def store_card():
+    pw, ph, m = 960, 300, 50
+    im = Image.new("RGBA", (pw + m * 2, ph + m * 2), (0, 0, 0, 0))
+    g = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(g).rounded_rectangle((m, m, m + pw, m + ph), 50, outline=YEL + (255,), width=22)
+    im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(20)))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((m, m, m + pw, m + ph), 50, fill=(10, 34, 130, 240), outline=YEL, width=5)
+    pin = pin_icon(112)
+    im.alpha_composite(pin, (m + 30, m + (ph - pin.height) // 2))
+    x0 = m + 190
+    t1 = text_img("JEMPUT DATANG KE CELCOMDIGI STORE", F(800, True, 40), WHITE, shadow=False)
+    im.alpha_composite(t1, (x0 - 40, m + 36))
+    t2 = text_img("KUANTAN", F(900, True, 132), YEL, stroke=3, stroke_fill=(140, 90, 0), shadow=False)
+    im.alpha_composite(t2, (x0 - 40, m + 96))
+    return im
+
 # ---------------------------------------------------------------- pre-build assets
 print("loading assets…", file=sys.stderr)
 P = {k: load_photo(v) for k, v in dict(s1="s1_hook.png", s2="s2_offer.png", fam="s5_family.png",
@@ -296,6 +323,7 @@ T["e2"] = text_img("PERCUMA", F(900, True, 170), YEL, stroke=5, stroke_fill=(140
 T["e3"] = pill_img("BIL 3 BULAN", F(900, True, 118), skew=-0.12)
 T["e4"] = text_img("300Mbps  |  500Mbps", F(800, True, 86), WHITE)
 T["e5"] = pill_img("DAFTAR SEKARANG!", F(900, True, 78), bg=YEL, fg=NAVY, padx=64, pady=28)
+T["store"] = store_card()
 T["disc"] = text_img("Tertakluk kepada terma dan syarat.", F(500, False, 36), (220, 230, 255), shadow=False)
 
 def brand_bg(t, zoom0=1.0, rate=0.03):
@@ -385,32 +413,38 @@ def scene7(t):  # 16–18  CTA
     pop(fr, T["s7c"], W / 2, 1590, lt, 0.5)
     return fr
 
-def scene8(t):  # 18–20  end card
+def scene8(t):  # 18–22  end card + store
     lt = t - 18
     fr = brand_bg(lt + 6, 1.05, 0.02)
     wifi_rings(fr, W / 2, 1000, lt, n=4, maxr=950, speed=0.6, width=8, alpha=0.45)
     particles(fr, t)
-    slide(fr, T["wm"], W / 2, 300, lt, 0.0, frm=(0, -50))
-    slide(fr, T["e1"], W / 2, 500, lt, 0.1)
-    pop(fr, T["e2"], W / 2, 690, lt, 0.2)
-    pop(fr, T["e3"], W / 2, 880, lt, 0.35)
-    slide(fr, T["e4"], W / 2, 1050, lt, 0.5)
+    slide(fr, T["wm"], W / 2, 250, lt, 0.0, frm=(0, -50))
+    slide(fr, T["e1"], W / 2, 430, lt, 0.1)
+    pop(fr, T["e2"], W / 2, 610, lt, 0.2)
+    pop(fr, T["e3"], W / 2, 795, lt, 0.35)
+    slide(fr, T["e4"], W / 2, 955, lt, 0.5)
     p = prog(lt, 0.65, 0.45)
     if p > 0:
         s = (back(p) if p < 1 else 1) * (1 + 0.045 * math.sin(max(0, lt - 1.1) * 7))
-        place(fr, T["e5"], W / 2, 1280, scale=s, alpha=clamp(p * 2))
-    slide(fr, T["disc"], W / 2, 1490, lt, 0.8, frm=(0, 20))
+        place(fr, T["e5"], W / 2, 1140, scale=s, alpha=clamp(p * 2))
+    # store card pops in with the store voice-over
+    p = prog(lt, 1.2, 0.5)
+    if p > 0:
+        s = (back(p) if p < 1 else 1) * (1 + 0.02 * math.sin(max(0, lt - 1.7) * 5))
+        place(fr, T["store"], W / 2, 1400, scale=s, alpha=clamp(p * 2))
+    slide(fr, T["disc"], W / 2, 1625, lt, 1.4, frm=(0, 20))
     light_sweep(fr, lt, 1.2, d=0.7, alpha=0.3)
+    light_sweep(fr, lt, 2.6, d=0.7, alpha=0.25)
     return fr
 
 SCENES = [(0, 3, scene1), (3, 5, scene2), (5, 8, scene3), (8, 11, scene4),
-          (11, 14, scene5), (14, 16, scene6), (16, 18, scene7), (18, 20.01, scene8)]
+          (11, 14, scene5), (14, 16, scene6), (16, 18, scene7), (18, 22.01, scene8)]
 
 def render_at(t):
     for a, b, fn in SCENES:
         if a <= t < b:
             return fn(t), a, b
-    return SCENES[-1][2](t), 18, 20
+    return SCENES[-1][2](t), 18, 22
 
 XF = 0.22  # transition length
 FLASH_AT = {5.0, 18.0, 14.0}

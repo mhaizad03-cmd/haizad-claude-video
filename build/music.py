@@ -6,7 +6,7 @@ Writes build/music.wav (stereo, 48 kHz). Structure follows the edit:
 """
 import os, numpy as np, wave
 
-SR = 48000; DUR = 20.0; N = int(SR * DUR)
+SR = 48000; DUR = 22.0; N = int(SR * DUR)
 BPM = 124; BEAT = 60 / BPM
 rng = np.random.default_rng(3)
 L = np.zeros(N); R = np.zeros(N)
@@ -64,7 +64,7 @@ nbeats = int(DUR / BEAT) + 1
 DROP = 5.0
 for b in range(nbeats):
     tb = b * BEAT
-    if tb >= 18.3: break
+    if tb >= 21.0: break
     full = tb >= DROP - 1e-6
     # kick: half-time feel before drop, four-on-floor after
     if full or b % 2 == 0:
@@ -80,7 +80,7 @@ for b in range(nbeats):
 pad = np.zeros(N)
 for c in range(int(DUR / (2 * BEAT)) + 1):
     tc = c * 2 * BEAT
-    if tc >= 18.0: break
+    if tc >= 21.0: break
     ch = prog[c % 4]
     n = int(2 * BEAT * SR)
     s = sum(saw(note(m + 12), n, detune=(-0.006, 0, 0.007)) for m in ch) / 3
@@ -98,7 +98,7 @@ L += pad * pump * 0.28; R += np.roll(pad, 240) * pump * 0.28
 bass = np.zeros(N)
 for b in range(nbeats):
     tb = b * BEAT
-    if tb < DROP or tb >= 18.0: continue
+    if tb < DROP or tb >= 21.0: continue
     root = bass_roots[int(tb / (2 * BEAT)) % 4]
     n = int(BEAT / 2 * SR)
     s = np.tanh(1.8 * saw(note(root), n)) * env(n, 0.004, 0.12)
@@ -109,7 +109,7 @@ L += bass * 0.45; R += bass * 0.45
 
 # lead arp after drop (bright)
 arp_pat = [0, 7, 12, 7, 3, 7, 12, 15]
-for k in range(int((18.0 - DROP) / (BEAT / 2))):
+for k in range(int((21.0 - DROP) / (BEAT / 2))):
     tk = DROP + k * BEAT / 2
     ch = prog[int(tk / (2 * BEAT)) % 4]
     m = ch[0] + 24 + arp_pat[k % 8] - (0 if arp_pat[k % 8] in (0, 7, 12) else 0)
@@ -137,11 +137,12 @@ def impact():
     return np.tanh(1.5 * boom + 0.6 * nz)
 add(impact(), 5.0, gain=0.7)
 add(impact(), 18.0, gain=0.75)
+add(impact(), 19.35, gain=0.4)
 # final sustained chord tail
 n = int(2.0 * SR)
 tail = sum(saw(note(m + 12), n, detune=(-0.006, 0, 0.007)) for m in [48, 52, 55, 60]) / 4
 tail = lowpass(tail * env(n, 0.01, 0.8), 2200)
-add(tail, 18.0, gain=0.3)
+add(tail, 21.0, gain=0.3)
 
 # whooshes at cuts
 def whoosh(d=0.35):
@@ -158,7 +159,7 @@ for tc in [3.0, 8.0, 11.0, 12.0, 13.0, 14.0, 16.0]:
 def tick(f=1800):
     n = int(0.08 * SR); t = t_(n)
     return np.sin(2 * np.pi * f * t) * np.exp(-t * 60)
-for tp in [0.7, 3.3, 5.75, 8.1, 8.55, 11.05, 12.05, 13.05, 14.2, 18.65]:
+for tp in [0.7, 3.3, 5.75, 8.1, 8.55, 11.05, 12.05, 13.05, 14.2, 18.65, 19.25]:
     add(tick(), tp, gain=0.12)
 
 mix = np.stack([L, R], 1)
