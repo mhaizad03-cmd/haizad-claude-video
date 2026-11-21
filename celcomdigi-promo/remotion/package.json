@@ -1,0 +1,15 @@
+{
+  "name": "celcomdigi-promo-remotion",
+  "private": true,
+  "scripts": {
+    "render": "remotion render src/index.ts Promo ../out/celcomdigi-postpaid5g100-remotion.mp4 --browser-executable=/opt/pw-browsers/chromium"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.545",
+    "@types/react": "^18.3.12",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.545",
+    "typescript": "^5.6.3"
+  }
+}
