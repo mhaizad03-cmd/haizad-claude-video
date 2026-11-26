@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 720
+PlayResY: 1280
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,Poppins,38,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,3.2,1.5,8,45,45,250,1
+Style: Promo,Poppins,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,3,1.5,8,40,40,250,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.53,Cap,,0,0,0,,{\fscx85\fscy85\t(0,150,\fscx100\fscy100)}Bos: "Esok korang kena tarik\Ncustomer beli PS5 tau!"
+Dialogue: 0,0:00:03.53,0:00:08.43,Cap,,0,0,0,,{\fscx85\fscy85\t(0,150,\fscx100\fscy100)}Staff bila nampak customer\Nlalu depan kedai:
+Dialogue: 0,0:00:08.43,0:00:09.24,Cap,,0,0,0,,{\fscx85\fscy85\t(0,120,\fscx100\fscy100)}"Bang, duduk jap bang!"
+Dialogue: 0,0:00:09.24,0:00:11.20,Cap,,0,0,0,,{\fscx85\fscy85\t(0,150,\fscx100\fscy100)}"Ambik PS5 ni bang..."
+Dialogue: 0,0:00:11.20,0:00:13.84,Cap,,0,0,140,,{\fscx85\fscy85\t(0,150,\fscx100\fscy100)}"...siap dapat {\c&H00D7FF&}GTA VI{\c&HFFFFFF&} sekali!"
+Dialogue: 0,0:00:13.84,0:00:16.20,Cap,,0,0,140,,{\fscx85\fscy85\t(0,150,\fscx100\fscy100)}Customer: "Ok bos, saya\Ntest dulu kat sini"
+Dialogue: 0,0:00:16.20,0:00:18.61,Promo,,0,0,140,,{\fscx85\fscy85\t(0,150,\fscx100\fscy100)}PS5 dari {\c&H00D7FF&}RM46/bln{\c&HFFFFFF&} + {\c&H00D7FF&}GTA VI\NPERCUMA{\c&HFFFFFF&}! Jom singgah kedai!
