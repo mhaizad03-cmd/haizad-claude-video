@@ -1,5 +1,10 @@
-// Firebase web config for family sync. Paste the values from
-// Firebase console → Project settings → Your apps → SDK setup and configuration.
+// Firebase web config for MaPets family sync.
 // These values are not secret: access is controlled by firestore.rules.
-// Leave as null to keep MaPets as a single-device app.
-export default null;
+export default {
+  apiKey: 'AIzaSyCm-9tjFmFITxtyyJyo-bbFv0IIToFZRR4',
+  authDomain: 'mapets-d552f.firebaseapp.com',
+  projectId: 'mapets-d552f',
+  storageBucket: 'mapets-d552f.firebasestorage.app',
+  messagingSenderId: '964364963098',
+  appId: '1:964364963098:web:63173ed97e801e319130a3',
+};
