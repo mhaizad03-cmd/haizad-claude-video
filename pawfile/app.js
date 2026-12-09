@@ -350,7 +350,7 @@ function viewSettings() {
     ${install}
     <div class="section-head"><h2>Your data</h2></div>
     <div class="list">
-      <button class="row" data-action="export">${icon('download')}<span class="row-main"><span class="row-title" style="font-weight:500">Export backup</span><span class="row-sub">Save a copy of everything as a file</span></span></button>
+      <button class="row" data-action="export">${icon('download')}<span class="row-main"><span class="row-title" style="font-weight:500">Export backup</span><span class="row-sub">${state.settings.lastBackup ? `Last backup ${fmtDate(state.settings.lastBackup)}` : 'Not backed up yet — save a copy as a file'}</span></span></button>
       <button class="row" data-action="import">${icon('upload')}<span class="row-main"><span class="row-title" style="font-weight:500">Restore from backup</span><span class="row-sub">Replace current data with a backup file</span></span></button>
       <button class="row danger-text" data-action="wipe">${icon('trash')}<span class="row-main"><span class="row-title" style="font-weight:500">Delete all data</span></span></button>
     </div>
@@ -603,12 +603,18 @@ function resizeImage(file, max = 720) {
 /* =========================================================
    Backup
    ========================================================= */
+async function markBackedUp() {
+  state.settings.lastBackup = todayISO();
+  await persist();
+  if (route()[0] === 'settings') render();
+}
+
 async function exportData() {
   const json = JSON.stringify({ app: 'pawfile', version: 1, exportedAt: new Date().toISOString(), ...state });
   const name = `pawfile-backup-${todayISO()}.json`;
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] }) && /iphone|ipad|android/i.test(navigator.userAgent)) {
-    try { await navigator.share({ files: [file], title: 'Pawfile backup' }); return; }
+    try { await navigator.share({ files: [file], title: 'Pawfile backup' }); await markBackedUp(); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
@@ -616,6 +622,7 @@ async function exportData() {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  await markBackedUp();
   toast('Backup saved');
 }
 
@@ -707,5 +714,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 if ('serviceWorker' in navigator) {
+  // When a new version is deployed, reload once so it takes effect straight away.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || sheet.open) return;
+    reloaded = true;
+    location.reload();
+  });
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
