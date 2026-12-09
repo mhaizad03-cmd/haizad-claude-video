@@ -1,6 +1,6 @@
 {
-  "name": "Pawfile",
-  "short_name": "Pawfile",
+  "name": "MaPets",
+  "short_name": "MaPets",
   "description": "Keep every pet's profile, health records and reminders in one place.",
   "id": "./",
   "start_url": "./",

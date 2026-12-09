@@ -1,6 +1,6 @@
-const CACHE = 'pawfile-v2';
+const CACHE = 'mapets-v3';
 const ASSETS = [
-  './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
+  './', './index.html', './styles.css', './app.js', './sync.js', './firebase-config.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './icons/maskable-512.png', './icons/apple-touch-icon.png',
 ];
@@ -19,7 +19,9 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  const isSdk = url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
+  if (req.method !== 'GET' || (url.origin !== location.origin && !isSdk)) return;
 
   // Pages: network first so updates land, cache when offline.
   if (req.mode === 'navigate') {

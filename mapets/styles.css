@@ -41,6 +41,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 html:has(dialog[open]) { overflow: hidden; }
 body {
@@ -327,3 +328,21 @@ a.row:active, button.row:active { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Family sync ---------- */
+.row-sub.wrap { white-space: normal; }
+.code { font-size: 22px; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.btn.small { height: 36px; padding: 0 14px; font-size: 14px; gap: 6px; flex: none; }
+.btn.small svg { width: 16px; height: 16px; }
+.link-btn { font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+button:disabled { opacity: 0.5; pointer-events: none; }
+.form-error { margin: -6px 4px 0; color: var(--danger); font-size: 14px; font-weight: 500; }
+.form-error:empty { display: none; }
+
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; cursor: pointer; }
+.switch-row input { position: absolute; opacity: 0; pointer-events: none; }
+.switch-row i { position: relative; flex: none; width: 51px; height: 31px; border-radius: 999px; background: var(--surface-2); transition: background 0.2s; }
+.switch-row i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 999px; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); transition: transform 0.2s; }
+.switch-row input:checked + i { background: var(--accent); }
+.switch-row input:checked + i::after { transform: translateX(20px); background: var(--on-accent); }
+.switch-row input:focus-visible + i { outline: 2px solid var(--ink); outline-offset: 2px; }

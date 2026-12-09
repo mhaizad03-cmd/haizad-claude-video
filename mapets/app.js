@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 /* =========================================================
    Storage — a single state object kept in IndexedDB
@@ -36,11 +36,55 @@ async function load() {
   if (saved) state = { ...defaults(), ...saved, settings: { ...defaults().settings, ...saved.settings } };
 }
 
+// Saves locally and, when in a family, sends the changes to the cloud.
+// Sync.api.push must run before any await so a cloud update can't slip in between.
 async function persist() {
+  Sync.api?.push(state);
   await DB.set('state', state);
   if (navigator.storage?.persist && !persist.asked) {
     persist.asked = true;
     navigator.storage.persist().catch(() => {});
+  }
+}
+
+/* =========================================================
+   Family sync (optional: active once firebase-config.js is filled in)
+   ========================================================= */
+const Sync = { available: false, api: null, status: null, pendingJoin: '' };
+const inFamily = () => !!Sync.status?.familyId;
+const formatCode = (id) => (id ? `${id.slice(0, 5)}-${id.slice(5)}` : '');
+
+let renderQueued = false;
+function queueRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; render(); });
+}
+
+async function startSync() {
+  let config = null;
+  try { config = (await import('./firebase-config.js')).default; } catch { /* not set up */ }
+  if (!config?.apiKey) return;
+  Sync.available = true;
+  try {
+    const { createSync } = await import('./sync.js');
+    Sync.api = createSync(config, {
+      onData(kind, items) {
+        state[kind] = items;
+        DB.set('state', state);
+        queueRender();
+      },
+      onStatus(s) {
+        const wasReady = Sync.status?.ready;
+        Sync.status = s;
+        if (route()[0] === 'settings' || (!wasReady && s.ready)) queueRender();
+        if (s.ready && !wasReady && Sync.pendingJoin && !s.familyId) joinForm(Sync.pendingJoin);
+      },
+    });
+  } catch (e) {
+    console.error('[sync] failed to start', e);
+    Sync.status = { ready: true, error: 'Sync could not start. Check your connection.' };
+    queueRender();
   }
 }
 
@@ -78,6 +122,11 @@ const ICONS = {
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
 };
 
@@ -195,6 +244,7 @@ function viewHome() {
       <h2>No pets yet</h2>
       <p>Add your first pet to keep their profile, health records and reminders in one place.</p>
       <button class="btn" data-action="add-pet">${icon('plus')} Add a pet</button>
+      ${Sync.available && !inFamily() ? `<p style="margin:20px 0 0"><button class="link-btn" data-action="join-family">Have a family code? Join your partner</button></p>` : ''}
     </div>`;
   }
 
@@ -334,7 +384,7 @@ function viewSettings() {
     <div class="section-head"><h2>Install</h2></div>
     <div class="list">
       ${deferredInstall
-        ? `<button class="row" data-action="install">${icon('phone')}<span class="row-main"><span class="row-title">Install Pawfile</span><span class="row-sub">Add it to your home screen</span></span></button>`
+        ? `<button class="row" data-action="install">${icon('phone')}<span class="row-main"><span class="row-title">Install MaPets</span><span class="row-sub">Add it to your home screen</span></span></button>`
         : `<div class="row">${icon('phone')}<span class="row-main"><span class="row-title">Add to home screen</span>
             <span class="row-sub" style="white-space:normal">${isIOS ? 'In Safari, tap Share, then “Add to Home Screen”.' : 'Open your browser menu, then choose “Install app” or “Add to Home screen”.'}</span></span></div>`}
     </div>`;
@@ -347,15 +397,40 @@ function viewSettings() {
           ${['kg', 'lb'].map((u) => `<label><input type="radio" name="unit" value="${u}" ${unit() === u ? 'checked' : ''}><span>${u}</span></label>`).join('')}
         </div></div>
     </div>
+    ${syncSection()}
     ${install}
     <div class="section-head"><h2>Your data</h2></div>
     <div class="list">
       <button class="row" data-action="export">${icon('download')}<span class="row-main"><span class="row-title" style="font-weight:500">Export backup</span><span class="row-sub">${state.settings.lastBackup ? `Last backup ${fmtDate(state.settings.lastBackup)}` : 'Not backed up yet — save a copy as a file'}</span></span></button>
-      <button class="row" data-action="import">${icon('upload')}<span class="row-main"><span class="row-title" style="font-weight:500">Restore from backup</span><span class="row-sub">Replace current data with a backup file</span></span></button>
+      <button class="row" data-action="import">${icon('upload')}<span class="row-main"><span class="row-title" style="font-weight:500">Restore from backup</span><span class="row-sub">Replace current data with a backup file${inFamily() ? ' (for everyone)' : ''}</span></span></button>
       <button class="row danger-text" data-action="wipe">${icon('trash')}<span class="row-main"><span class="row-title" style="font-weight:500">Delete all data</span></span></button>
     </div>
     <p class="footnote">${icon('lock').replace('class="i"', 'class="i" style="width:14px;height:14px;vertical-align:-2px"')}
-      ${plural(state.pets.length, 'pet')} · ${plural(state.records.length, 'record')} · stored only on this device<br>Pawfile ${APP_VERSION}</p>`;
+      ${plural(state.pets.length, 'pet')} · ${plural(state.records.length, 'record')} · ${inFamily() ? 'shared only with your family' : 'stored only on this device'}<br>MaPets ${APP_VERSION}</p>`;
+}
+
+function syncSection() {
+  if (!Sync.available) return '';
+  const s = Sync.status;
+  const r = (ic, title, sub, attrs = '', cls = '') => `<${attrs ? 'button' : 'div'} class="row ${cls}" ${attrs}>${icon(ic)}
+    <span class="row-main"><span class="row-title" style="font-weight:500">${title}</span>${sub ? `<span class="row-sub wrap">${sub}</span>` : ''}</span></${attrs ? 'button' : 'div'}>`;
+  let body;
+  if (!s?.ready) body = r('cloud', 'Family sync', 'Connecting…');
+  else if (!s.familyId) {
+    body = r('users', 'Share with your partner', 'Use the same pets and records on both phones. Changes show up on both in seconds.')
+      + r('plus', 'Create a family', 'Get a code to invite your partner', 'data-action="create-family"')
+      + r('key', 'Join with a code', 'Your partner already created a family', 'data-action="join-family"');
+  } else {
+    const online = s.online && !s.error;
+    body = `<div class="row"><span class="row-main"><span class="row-sub">Family code</span><span class="code">${formatCode(s.familyId)}</span></span>
+        <button class="btn small" data-action="share-code">${icon('share')} Invite</button></div>`
+      + r('cloud', online ? 'Synced' : 'Offline', online
+        ? `${plural(Math.max(s.members, 1), 'device')} connected · changes sync automatically`
+        : 'Your changes are saved and will sync when you’re back online')
+      + r('logout', 'Leave family', '', 'data-action="leave-family"', 'danger-text');
+  }
+  const err = s?.error && s.familyId ? `<p class="help" style="margin:8px 16px 0">${esc(s.error)}</p>` : '';
+  return `<div class="section-head"><h2>Family sync</h2></div><div class="list">${body}</div>${err}`;
 }
 
 /* =========================================================
@@ -582,7 +657,7 @@ function recordForm({ petId, record }) {
   });
 }
 
-function resizeImage(file, max = 720) {
+function resizeImage(file, max = 600) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -593,11 +668,81 @@ function resizeImage(file, max = 720) {
       c.height = Math.round(img.naturalHeight * scale);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', 0.85));
+      resolve(c.toDataURL('image/jpeg', 0.8));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
     img.src = url;
   });
+}
+
+/* =========================================================
+   Family actions
+   ========================================================= */
+async function createFamily(btn) {
+  btn.disabled = true;
+  toast('Creating your family…');
+  try {
+    await Sync.api.createFamily(state);
+    render();
+    toast('Family created. Tap Invite to share the code');
+  } catch (e) {
+    btn.disabled = false;
+    toast(e.message || 'Could not create a family');
+  }
+}
+
+function joinForm(prefill = '') {
+  Sync.pendingJoin = '';
+  if (!Sync.api || !Sync.status?.ready) { toast('Connecting… try again in a moment'); return; }
+  const n = state.pets.length;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  openSheet({
+    title: 'Join a family',
+    submitLabel: 'Join',
+    body: `
+      <p class="help" style="margin:0 4px">Ask your partner for the code in their MaPets → Settings → Family sync.</p>
+      <div class="group">${field('Family code', 'code', prefill ? formatCode(prefill) : '', { placeholder: 'XXXXX-XXXXX', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', autocorrect: 'off', style: 'letter-spacing:.08em;font-weight:600' })}</div>
+      ${n ? `<label class="group switch-row"><span>Also add the ${plural(n, 'pet')} already on this phone</span><input type="checkbox" name="keep" checked><i></i></label>` : ''}
+      <p class="form-error" role="alert"></p>
+      ${isIOS && !standalone ? '<p class="help" style="margin:0 4px">Tip: add MaPets to your Home Screen first, then join from the home-screen app.</p>' : ''}`,
+    onMount(form) { if (!prefill) setTimeout(() => form.elements.code.focus({ preventScroll: true }), 320); },
+    async onSubmit(fd, form) {
+      const btn = $('[type=submit]', form);
+      const errEl = $('.form-error', form);
+      errEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'Joining…';
+      try {
+        await Sync.api.joinFamily(String(fd.get('code') || ''), state, !!fd.get('keep'));
+        render();
+        toast('You’re in! Your pets are now shared');
+        return true;
+      } catch (e) {
+        errEl.textContent = e.message || 'Could not join. Try again.';
+        btn.disabled = false; btn.textContent = 'Join';
+        return false;
+      }
+    },
+  });
+}
+
+async function shareCode() {
+  const code = formatCode(Sync.status.familyId);
+  const link = `${location.origin}${location.pathname}?join=${Sync.status.familyId}`;
+  const text = `Join our pets on MaPets 🐾\n\n1. Open ${link}\n2. Add it to your home screen\n3. Open MaPets → Settings → Join with a code\n4. Enter: ${code}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'MaPets family invite', text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); toast('Invite copied. Paste it to your partner'); }
+  catch { prompt('Copy this invite and send it to your partner:', text); }
+}
+
+async function leaveFamily() {
+  if (!confirm('Leave this family? Your pets stay on this phone, but changes will no longer sync. You can rejoin with the code.')) return;
+  await Sync.api.leaveFamily();
+  render();
+  toast('You left the family');
 }
 
 /* =========================================================
@@ -610,11 +755,11 @@ async function markBackedUp() {
 }
 
 async function exportData() {
-  const json = JSON.stringify({ app: 'pawfile', version: 1, exportedAt: new Date().toISOString(), ...state });
-  const name = `pawfile-backup-${todayISO()}.json`;
+  const json = JSON.stringify({ app: 'mapets', version: 1, exportedAt: new Date().toISOString(), ...state });
+  const name = `mapets-backup-${todayISO()}.json`;
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] }) && /iphone|ipad|android/i.test(navigator.userAgent)) {
-    try { await navigator.share({ files: [file], title: 'Pawfile backup' }); await markBackedUp(); return; }
+    try { await navigator.share({ files: [file], title: 'MaPets backup' }); await markBackedUp(); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
@@ -636,13 +781,13 @@ function importData() {
     try {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data.pets) || !Array.isArray(data.records)) throw new Error('invalid');
-      if (!confirm(`Restore ${plural(data.pets.length, 'pet')} and ${plural(data.records.length, 'record')}? Your current data will be replaced.`)) return;
+      if (!confirm(`Restore ${plural(data.pets.length, 'pet')} and ${plural(data.records.length, 'record')}? ${inFamily() ? 'This replaces the data for everyone in your family.' : 'Your current data will be replaced.'}`)) return;
       state = { ...defaults(), pets: data.pets, records: data.records, settings: { ...defaults().settings, ...data.settings } };
       await persist();
       render();
       toast('Backup restored');
     } catch {
-      toast('That file is not a Pawfile backup');
+      toast('That file is not a MaPets backup');
     }
   };
   input.click();
@@ -682,8 +827,14 @@ document.addEventListener('click', async (e) => {
     case 'install':
       if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); }
       break;
+    case 'create-family': createFamily(el); break;
+    case 'join-family': joinForm(); break;
+    case 'share-code': shareCode(); break;
+    case 'leave-family': leaveFamily(); break;
     case 'wipe':
-      if (!confirm('Delete all pets and records from this device? This can\'t be undone.')) return;
+      if (!confirm(inFamily()
+        ? 'Delete all pets and records for everyone in your family? This can\'t be undone.'
+        : 'Delete all pets and records from this device? This can\'t be undone.')) return;
       state = defaults();
       await persist();
       render();
@@ -706,7 +857,13 @@ view.addEventListener('change', async (e) => {
 document.querySelectorAll('[data-icon]').forEach((el) => { el.outerHTML = icon(el.dataset.icon); });
 window.addEventListener('hashchange', render);
 
-load().then(render);
+const joinParam = new URLSearchParams(location.search).get('join');
+if (joinParam) {
+  Sync.pendingJoin = joinParam.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  history.replaceState(null, '', location.pathname + location.hash);
+}
+
+load().then(() => { render(); startSync(); });
 
 // Refresh relative dates ("in 3 days") when the app comes back after midnight.
 document.addEventListener('visibilitychange', () => {
