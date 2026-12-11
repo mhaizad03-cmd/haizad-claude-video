@@ -264,6 +264,22 @@ dialog { border: 0; padding: 0; color: var(--ink); }
 .chip.progress-in-progress input:checked + span { background: #f59e0b; border-color: #f59e0b; color: #241500; }
 .chip.progress-resolved input:checked + span { background: #16a34a; border-color: #16a34a; color: #fff; }
 .chip.progress-rejected input:checked + span { background: #dc2626; border-color: #dc2626; color: #fff; }
+.cloud-banner {
+  display: block; width: calc(100% - 24px); max-width: 616px; margin: 12px auto 0; text-align: left;
+  background: #fff4d6; color: #5c3d00; border: 1px solid #f5c518; border-radius: 14px; padding: 11px 14px; font-size: 14px;
+}
+@media (prefers-color-scheme: dark) { .cloud-banner { background: #2e2608; color: #f8dd8a; border-color: #6b5410; } }
+.cloud-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.cloud-box h3 { margin: 0 !important; display: flex; align-items: center; gap: 8px; }
+.cloud-box .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.cloud-box .dot.on { background: #16a34a; }
+.cloud-box .dot.wait { background: #f59e0b; }
+.cloud-box .code { font: 700 24px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; margin: 2px 0; }
+.cloud-box .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.cloud-box .row button, .cloud-box > button { flex: 1; text-align: center; padding: 11px; }
+.cloud-box .primary { background: var(--brand) !important; color: var(--on-brand); border-color: var(--brand) !important; }
+.cloud-box .err { color: var(--danger); font-size: 13px; margin: 0; }
+.cloud-box .quiet { background: none !important; border: 0 !important; color: var(--danger); font-size: 14px; padding: 6px !important; }
 .type-list { display: flex; flex-direction: column; gap: 6px; }
 .type-row {
   display: flex; align-items: center; justify-content: space-between;

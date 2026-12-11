@@ -37,7 +37,12 @@ const db = (() => {
         if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, { keyPath: 'id' }).createIndex('date', 'date');
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    // An older copy of the app still open would block an upgrade; ask it to let go.
+    req.onblocked = () => toast('Close other open copies of Daily Tracking to finish updating.');
+    req.onsuccess = () => {
+      req.result.onversionchange = () => { req.result.close(); location.reload(); };
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
   const run = async (store, mode, fn) => {
@@ -77,7 +82,8 @@ let show = load(SHOW_KEY, (s) => s && Array.isArray(s.customer) && Array.isArray
 // Submission types for cases; the user can add their own.
 const TYPES_KEY = 'daily-tracking:case-types';
 let caseTypes = load(TYPES_KEY, (t) => Array.isArray(t) && t.length, ['Request', 'Complain']);
-const saveTypes = () => localStorage.setItem(TYPES_KEY, JSON.stringify(caseTypes));
+const saveTypes = () => { localStorage.setItem(TYPES_KEY, JSON.stringify(caseTypes)); syncSettings(); };
+const syncSettings = () => cloud?.saveSettings({ caseTypes, show });
 
 const state = {
   tab: ['sales', 'cases', 'report'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sales',
@@ -119,6 +125,7 @@ async function render() {
   $('#report-view').hidden = !report;
   $('#add-btn').hidden = report;
   $('#add-label').textContent = state.tab === 'cases' ? 'Add case' : 'Add sale';
+  renderCloud();
 
   if (report) return renderReport();
 
@@ -406,6 +413,7 @@ form.addEventListener('submit', async (e) => {
     photos: salePhotos.value(),
   };
   try { await db.put('sales', rec); } catch (ex) { return showError(err, 'Could not save: ' + (ex?.message || ex)); }
+  cloud?.saveRecord('sales', rec);
   const wasNew = !editing;
   closeForm();
   afterSave(date, wasNew ? 'Sale added' : 'Sale updated');
@@ -414,6 +422,7 @@ form.addEventListener('submit', async (e) => {
 $('#delete-btn').addEventListener('click', async () => {
   if (!editing || !confirm('Delete this sale? This cannot be undone.')) return;
   await db.del('sales', editing.id);
+  cloud?.deleteRecord(editing.id);
   closeForm();
   render();
   toast('Sale deleted');
@@ -495,6 +504,7 @@ caseForm.addEventListener('submit', async (e) => {
     photos: casePhotos.value(),
   };
   try { await db.put('cases', rec); } catch (ex) { return showError(err, 'Could not save: ' + (ex?.message || ex)); }
+  cloud?.saveRecord('cases', rec);
   const wasNew = !editingCase;
   closeCaseForm();
   afterSave(date, wasNew ? 'Case added' : 'Case updated');
@@ -503,6 +513,7 @@ caseForm.addEventListener('submit', async (e) => {
 $('#case-delete-btn').addEventListener('click', async () => {
   if (!editingCase || !confirm('Delete this case? This cannot be undone.')) return;
   await db.del('cases', editingCase.id);
+  cloud?.deleteRecord(editingCase.id);
   closeCaseForm();
   render();
   toast('Case deleted');
@@ -605,6 +616,7 @@ $('#restore').addEventListener('change', async (e) => {
         if (!r.id || !r.date) continue;
         const photos = await Promise.all((r.photos || []).map(async (p) => ({ id: p.id || uid(), blob: await dataUrlToBlob(p.data) })));
         await db.put(store, { ...r, photos });
+        await cloud?.saveRecord(store, { ...r, photos });
         n++;
       }
       return n;
@@ -641,6 +653,7 @@ $('#menu').addEventListener('change', (e) => {
   const ticked = [...$('#menu').querySelectorAll(`input[data-show="${kind}"]:checked`)].map((i) => i.value);
   show[kind] = opts.filter((o) => ticked.includes(o));
   localStorage.setItem(SHOW_KEY, JSON.stringify(show));
+  syncSettings();
   render();
 });
 
@@ -689,7 +702,8 @@ $('#today-btn').addEventListener('click', () => setDate(ymd()));
 $('#prev-year').addEventListener('click', () => { state.year--; render(); });
 $('#next-year').addEventListener('click', () => { state.year++; render(); });
 $('#add-btn').addEventListener('click', () => (state.tab === 'cases' ? openCaseForm() : openForm()));
-$('#menu-btn').addEventListener('click', () => { renderMenu(); $('#menu').showModal(); });
+$('#menu-btn').addEventListener('click', () => { renderMenu(); renderCloud(); $('#menu').showModal(); });
+$('#cloud-banner').addEventListener('click', () => { renderMenu(); renderCloud(); $('#menu').showModal(); });
 
 const closers = new Map([[sheet, closeForm], [caseSheet, closeCaseForm]]);
 const closeDialog = (dlg) => (closers.get(dlg) || (() => dlg.close()))();
@@ -740,4 +754,121 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+/* ---------- Cloud backup (Firebase, same project as MaPets) ---------- */
+
+const CLOUD_CODE_KEY = 'daily-tracking:cloud-code';
+let cloud = null;
+let cloudStatus = { code: localStorage.getItem(CLOUD_CODE_KEY) };
+let cloudStarting = null;
+let cloudBusy = '';
+let cloudError = '';
+const fmtCode = (c) => (c ? `${c.slice(0, 5)}-${c.slice(5)}` : '');
+
+const dataUrlToBlobSync = (u) => {
+  const [head, b64] = u.split(',');
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: head.slice(5).split(';')[0] || 'image/jpeg' });
+};
+
+let remoteRender = null;
+async function applyRemote({ upserts, deletes, settings }) {
+  for (const { store, rec } of upserts) {
+    const local = await db.get(store, rec.id);
+    if (local && (local.updatedAt || '') >= (rec.updatedAt || '')) continue; // already have this or newer
+    await db.put(store, { ...rec, photos: rec.photos.map((p) => ({ id: p.id, blob: dataUrlToBlobSync(p.data) })) });
+  }
+  for (const { store, id } of deletes) await db.del(store, id);
+  if (settings) {
+    if (Array.isArray(settings.caseTypes) && settings.caseTypes.length) {
+      caseTypes = settings.caseTypes;
+      localStorage.setItem(TYPES_KEY, JSON.stringify(caseTypes));
+    }
+    if (settings.show && Array.isArray(settings.show.customer) && Array.isArray(settings.show.plan)) {
+      show = settings.show;
+      localStorage.setItem(SHOW_KEY, JSON.stringify(show));
+    }
+  }
+  // Don't redraw under an open form; refresh shortly after changes stop arriving.
+  clearTimeout(remoteRender);
+  remoteRender = setTimeout(() => { if (!sheet.open && !caseSheet.open) render(); }, 250);
+}
+
+function startCloud() {
+  return cloudStarting ||= (async () => {
+    const config = (await import('./firebase-config.js')).default;
+    const { createCloud } = await import('./cloud.js');
+    cloud = createCloud(config, {
+      onStatus(s) { cloudStatus = s; renderCloud(); },
+      onRemote: (changes) => applyRemote(changes),
+      localAll: async () => ({ sales: await db.all('sales'), cases: await db.all('cases') }),
+      localSettings: () => ({ caseTypes, show }),
+    });
+    return cloud;
+  })().catch((e) => { cloudStarting = null; throw e; });
+}
+
+function renderCloud() {
+  const s = cloudStatus;
+  $('#cloud-banner').hidden = !!s.code || state.tab === 'report';
+  const box = $('#cloud-box');
+  if (!box) return;
+  const err = cloudError || s.error;
+  if (!s.code) {
+    box.innerHTML = `
+      <h3><span class="dot"></span>Cloud backup is off</h3>
+      <p class="hint">Right now your sales, cases and photos are only on this phone. Turn this on to keep a copy in the cloud, so updates, a new phone or clearing the browser never lose them.</p>
+      <button type="button" class="primary" id="cloud-on"${cloudBusy ? ' disabled' : ''}>${cloudBusy === 'on' ? 'Turning on…' : 'Turn on cloud backup'}</button>
+      <button type="button" id="cloud-join"${cloudBusy ? ' disabled' : ''}>${cloudBusy === 'join' ? 'Getting your data…' : 'I already have a code'}</button>
+      ${err ? `<p class="err">${esc(err)}</p>` : ''}`;
+    return;
+  }
+  const waiting = !s.online || !s.synced;
+  box.innerHTML = `
+    <h3><span class="dot ${waiting ? 'wait' : 'on'}"></span>Cloud backup is on</h3>
+    <p class="hint">${!s.online ? 'Offline. Changes will upload when you’re back online.' : s.synced ? 'Everything is saved in the cloud.' : 'Saving to the cloud…'}</p>
+    <span class="lbl">Your backup code</span>
+    <div class="code">${fmtCode(s.code)}</div>
+    <p class="hint">Keep this code safe (screenshot it or send it to yourself). On a new phone, or if the app is ever reinstalled, tap <b>I already have a code</b> and enter it to get everything back.</p>
+    <div class="row"><button type="button" id="cloud-share">Share code</button><button type="button" id="cloud-copy">Copy code</button></div>
+    <button type="button" class="quiet" id="cloud-off">Turn off on this phone</button>
+    ${err ? `<p class="err">${esc(err)}</p>` : ''}`;
+}
+
+$('#menu').addEventListener('click', async (e) => {
+  const id = e.target.closest('button')?.id;
+  if (!['cloud-on', 'cloud-join', 'cloud-share', 'cloud-copy', 'cloud-off'].includes(id)) return;
+  const code = fmtCode(cloudStatus.code);
+  if (id === 'cloud-copy') { try { await navigator.clipboard.writeText(code); toast('Code copied'); } catch { prompt('Your backup code:', code); } return; }
+  if (id === 'cloud-share') { share(`My Daily Tracking backup code: ${code}\n${location.origin}${location.pathname}`); return; }
+  if (id === 'cloud-off') {
+    if (!confirm('Turn off cloud backup on this phone? Your data stays on this phone and in the cloud, and you can turn it back on with your code.')) return;
+    await cloud?.turnOff();
+    renderCloud();
+    return;
+  }
+  let input = null;
+  if (id === 'cloud-join') {
+    input = prompt('Enter your backup code (10 letters and numbers):');
+    if (!input) return;
+  }
+  cloudBusy = id === 'cloud-on' ? 'on' : 'join';
+  cloudError = '';
+  renderCloud();
+  try {
+    const c = await startCloud();
+    if (id === 'cloud-on') { await c.turnOn(); toast('Cloud backup is on'); }
+    else { await c.join(input); toast('Your data is back'); render(); }
+  } catch (ex) {
+    cloudError = ex?.message || String(ex);
+  } finally {
+    cloudBusy = '';
+    renderCloud();
+  }
+});
+
+if (cloudStatus.code) startCloud().catch((e) => { cloudError = 'Cloud backup could not start. Check your connection.'; console.error(e); renderCloud(); });
+
 render();
+renderCloud();
