@@ -101,6 +101,7 @@ a { color: inherit; }
 .total > div { margin-right: auto; display: flex; align-items: baseline; gap: 6px; }
 .total b { font-size: 40px; line-height: 1; letter-spacing: -0.03em; }
 .total span { color: var(--muted); }
+.total-note { font-size: 12px; }
 .pill {
   font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px;
   background: var(--brand-soft); color: var(--brand-2);

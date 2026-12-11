@@ -4,10 +4,11 @@ An installable app (PWA) for recording daily sales and submission cases.
 
 **Sales tab**
 - Add a sale: one or more customer types (C, D, New, MNP, TR, PC, DS, PMJ, CD One Pro, CD One Ultra),
-  one or more plans (60SE, 80, 100, Supp, New, FWA, Convergence, Fibre), number, alternate number,
+  optionally one or more plans (60SE, 80, 100, Supp, New, FWA, Convergence, Fibre), number, alternate number,
   remarks and photo attachments. The date is filled in with today's date automatically.
 - A sale shows its choices in the order they were ticked, with customer C or D always first (C in blue, D in yellow).
   Sales saved when C and D were plans show them as customers.
+- The sales total counts only sales with customer New, MNP or TR (other sales are still recorded and listed).
 - Filter by date, see the day's total and counts by customer type and plan; tap a count to filter.
   Choose which types and plans appear in the summary in the ⋯ menu (Show on sales summary).
 

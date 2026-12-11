@@ -3,6 +3,8 @@
 const CUSTOMERS = ['C', 'D', 'New', 'MNP', 'TR', 'PC', 'DS', 'PMJ', 'CD One Pro', 'CD One Ultra'];
 const PLANS = ['60SE', '80', '100', 'Supp', 'New', 'FWA', 'Convergence', 'Fibre'];
 const CD = ['C', 'D']; // customer C / D always come first on a sale
+// Only sales with one of these customer types count toward the sales totals.
+const COUNTED = ['New', 'MNP', 'TR'];
 // Case progress; cases saved before this existed count as In progress.
 const PROGRESS = ['In progress', 'Resolved', 'Rejected'];
 const progressOf = (c) => (PROGRESS.includes(c.progress) ? c.progress : 'In progress');
@@ -24,6 +26,8 @@ const vals = (s, key) => {
   return raw(s, key);
 };
 const has = (s, key, v) => vals(s, key).includes(v);
+const counted = (s) => vals(s, 'customer').some((v) => COUNTED.includes(v));
+const countSales = (list) => list.filter(counted).length;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 // Customer C shows blue and customer D yellow.
 const planClass = (p) => (p === 'C' ? ' plan-c' : p === 'D' ? ' plan-d' : '');
@@ -152,8 +156,9 @@ async function render() {
 
 async function renderSales() {
   const sales = (await db.byDate('sales', state.date)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  $('#total').textContent = sales.length;
-  $('#total-word').textContent = sales.length === 1 ? 'sale' : 'sales';
+  const n = countSales(sales);
+  $('#total').textContent = n;
+  $('#total-word').innerHTML = `${n === 1 ? 'sale' : 'sales'} <small class="total-note">(${COUNTED.join(', ')})</small>`;
   $('#sales-breakdown').hidden = false;
   $('#case-breakdown').hidden = true;
 
@@ -253,16 +258,18 @@ async function renderReport() {
   $('#year-label').textContent = year;
   const months = await yearData(year);
   const now = new Date();
-  const totalSales = months.reduce((a, m) => a + m.sales.length, 0);
-  const best = months.reduce((b, m) => (m.sales.length > (b?.sales.length || 0) ? m : b), null);
+  for (const m of months) m.total = countSales(m.sales);
+  const totalSales = months.reduce((a, m) => a + m.total, 0);
+  const best = months.reduce((b, m) => (m.total > (b?.total || 0) ? m : b), null);
 
   $('#year-total').innerHTML = `
     <div class="yt-row">
       <div><b>${totalSales}</b><span>${totalSales === 1 ? 'sale' : 'sales'} in ${year}</span></div>
     </div>
-    ${best ? `<p class="hint">Best month: <b>${best.name}</b> with ${best.sales.length} ${best.sales.length === 1 ? 'sale' : 'sales'}</p>` : ''}`;
+    ${best ? `<p class="hint">Best month: <b>${best.name}</b> with ${best.total} ${best.total === 1 ? 'sale' : 'sales'}</p>` : ''}
+    <p class="hint">Totals count sales with customer ${COUNTED.join(', ')}.</p>`;
 
-  const max = Math.max(1, ...months.map((m) => m.sales.length));
+  const max = Math.max(1, ...months.map((m) => m.total));
   const chips = (rows, colour) => rows.map(([o, n]) => `<span class="count${colour ? planClass(o).replace(' plan-', ' count-') : ''}">${esc(o)} <b>${n}</b></span>`).join('');
   $('#months').innerHTML = months.map((m) => {
     const current = year === now.getFullYear() && m.i === now.getMonth();
@@ -276,9 +283,9 @@ async function renderReport() {
         ${empty ? '' : `<button class="pill small" data-share-month="${m.i}">Share</button>`}
       </div>
       <div class="month-nums">
-        <div><b>${m.sales.length}</b> ${m.sales.length === 1 ? 'sale' : 'sales'}</div>
+        <div><b>${m.total}</b> ${m.total === 1 ? 'sale' : 'sales'}</div>
       </div>
-      <div class="bar"><i style="width:${(m.sales.length / max) * 100}%"></i></div>
+      <div class="bar"><i style="width:${(m.total / max) * 100}%"></i></div>
       ${cust.length ? `<div class="mrow"><span class="mlbl">Customer</span><div class="counts">${chips(cust, true)}</div></div>` : ''}
       ${plan.length ? `<div class="mrow"><span class="mlbl">Plan</span><div class="counts">${chips(plan)}</div></div>` : ''}
       ${empty ? `<p class="hint">${future ? 'Not started yet.' : 'Nothing recorded.'}</p>` : ''}
@@ -288,7 +295,7 @@ async function renderReport() {
 
 async function monthText(year, i) {
   const m = (await yearData(year))[i];
-  const lines = [`Monthly report – ${m.name} ${year}`, `Sales: ${m.sales.length}`, ''];
+  const lines = [`Monthly report – ${m.name} ${year}`, `Sales (${COUNTED.join(', ')}): ${countSales(m.sales)}`, ''];
   const block = (title, rows) => { if (!rows.length) return; lines.push(title + ':'); rows.forEach(([o, n]) => lines.push(`• ${o}: ${n}`)); lines.push(''); };
   block('Customer', countsFor(m.sales, 'customer', CUSTOMERS));
   block('Plan', countsFor(m.sales, 'plan', PLANS));
@@ -421,8 +428,8 @@ form.addEventListener('submit', async (e) => {
   const customer = cdFirst(inOrder('customer'));
   const plan = inOrder('plan');
   const err = $('#form-error');
-  if (!customer.length || !plan.length) {
-    return showError(err, !customer.length && !plan.length ? 'Please choose a customer type and a plan.' : !customer.length ? 'Please choose a customer type.' : 'Please choose a plan.');
+  if (!customer.length) {
+    return showError(err, 'Please choose a customer type.');
   }
   const now = new Date().toISOString();
   const date = fd.get('date') || ymd();
@@ -566,7 +573,7 @@ async function summaryText() {
     return lines.join('\n').trim();
   }
   const sales = await db.byDate('sales', state.date);
-  const lines = [`Daily sales – ${fmtDate(state.date)}`, `Total: ${sales.length}`, ''];
+  const lines = [`Daily sales – ${fmtDate(state.date)}`, `Total sales (${COUNTED.join(', ')}): ${countSales(sales)}`, ''];
   block(lines, 'Customer', countsFor(sales, 'customer', CUSTOMERS));
   block(lines, 'Plan', countsFor(sales, 'plan', PLANS));
   return lines.join('\n').trim();
