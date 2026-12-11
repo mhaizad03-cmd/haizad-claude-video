@@ -20,7 +20,16 @@ An installable app (PWA) for recording daily sales and submission cases.
 - Monthly sales report for January to December of any year: sales per month, with counts
   by customer type and plan, and a Share button for each month.
 
-Also: share a day's summary, export CSV (sales or cases, one day or all), backup/restore including photos.
-Works offline. Data is stored on the device only (IndexedDB), so back up regularly.
+**Cloud backup** (⋯ menu)
+- Turn it on to keep a copy of all sales, cases, photos and settings in the cloud. You get a 10-character
+  backup code; enter it on a new phone (or after a reinstall) with "I already have a code" to get everything back.
+  Phones using the same code stay in sync.
+- Uses the same Firebase project as MaPets (`firebase-config.js`) and works with MaPets' existing
+  `firestore.rules`: each backup is a `families/{code}` document with `app: 'daily-tracking'`, and its sales,
+  cases, photos and settings are documents in its `records` collection (see `cloud.js`). No Firebase console
+  changes are needed.
+
+Also: share a day's summary, export CSV (sales or cases, one day or all), and backup/restore files including photos.
+Works offline; changes upload when back online.
 
 Live: https://mhaizad03-cmd.github.io/haizad-claude-video/daily-tracking/

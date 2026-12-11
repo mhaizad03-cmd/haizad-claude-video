@@ -43,6 +43,10 @@
     </button>
   </section>
 
+  <button type="button" class="cloud-banner" id="cloud-banner" hidden>
+    <b>Your data is only on this phone.</b> Turn on cloud backup so you never lose it →
+  </button>
+
   <main class="main" id="day-view">
     <section class="card summary">
       <div class="total">
@@ -187,6 +191,7 @@
       <button type="button" class="link" data-close>Done</button>
     </div>
     <div class="sheet-body menu-list">
+      <section class="menu-section cloud-box" id="cloud-box"></section>
       <section class="menu-section" id="show-section">
         <h3>Show on sales summary</h3>
         <p class="hint">Untick the ones you don't want in the daily summary. They stay available when you add a sale.</p>
@@ -208,7 +213,7 @@
       <button type="button" id="export-all-cases-csv">Export all cases as CSV</button>
       <button type="button" id="backup">Back up everything (with photos)</button>
       <label class="as-btn">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label>
-      <p class="hint">Your sales and cases are saved only on this device. Back up regularly so you don't lose them if you clear the browser or change phones.</p>
+      <p class="hint">Backup files are an extra copy you keep yourself. With cloud backup on, you don't need them to keep your data safe.</p>
     </div>
   </dialog>
 
