@@ -1,15 +1,25 @@
 # Daily Tracking
 
-An installable app (PWA) for recording daily sales.
+An installable app (PWA) for recording daily sales and submission cases.
 
-- **Add a sale**: one or more customer types (New, MNP, TR, PC, DS, PMJ, CD One Pro, CD One Ultra),
+**Sales tab**
+- Add a sale: one or more customer types (New, MNP, TR, PC, DS, PMJ, CD One Pro, CD One Ultra),
   one or more plans (C, D, 60SE, 80, 100, Supp, New, FWA, Convergence, Fibre), number, alternate number,
   remarks and photo attachments. The date is filled in with today's date automatically.
-- **Filter by date**: arrows for previous/next day, or tap the date to pick any day.
-- **Daily totals**: count of sales, broken down by customer type and by plan. Tap a count to show only those sales.
-  Choose which types and plans appear in the summary in the ⋯ menu (Show on summary).
-- **Share summary** of the day (WhatsApp, etc.), **export CSV** (one day or everything),
-  and **backup/restore** including photos (menu ⋯ at the top right).
-- Works offline. Data is stored on the device only (IndexedDB), so back up regularly.
+- Plan C shows in blue and plan D in yellow.
+- Filter by date, see the day's total and counts by customer type and plan; tap a count to filter.
+  Choose which types and plans appear in the summary in the ⋯ menu (Show on sales summary).
+
+**Cases tab** (submission report cases)
+- Add a case: submission type (Request, Complain, or your own types), phone number, case ID,
+  remarks and photo attachments, dated today automatically.
+- Add your own submission types with "+ New type" in the form, or manage them in the ⋯ menu.
+
+**Report tab**
+- Monthly report for January to December of any year: sales and cases per month, with counts
+  by customer type, plan and submission type, and a Share button for each month.
+
+Also: share a day's summary, export CSV (sales or cases, one day or all), backup/restore including photos.
+Works offline. Data is stored on the device only (IndexedDB), so back up regularly.
 
 Live: https://mhaizad03-cmd.github.io/haizad-claude-video/daily-tracking/

@@ -63,6 +63,15 @@ a { color: inherit; }
 .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
 .icon-btn:active { background: rgba(127, 127, 127, 0.15); }
 
+.tabs {
+  display: flex; gap: 4px; padding: 0 12px 12px; background: var(--brand);
+}
+.tab {
+  flex: 1; padding: 9px 8px; border-radius: 11px; font-size: 14px; font-weight: 650;
+  color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.08);
+}
+.tab.on { background: #fff; color: var(--brand); }
+
 .datebar {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 6px;
@@ -122,6 +131,10 @@ a { color: inherit; }
 .item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tag { font-size: 13px; font-weight: 650; padding: 3px 9px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-2); }
 .tag.plan { background: var(--surface-2); color: var(--ink); }
+.tag.plan-c { background: #1d6fe0; color: #fff; }
+.tag.plan-d { background: #f5c518; color: #1f1a00; }
+.case-id { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.case-id small { color: var(--muted); font-weight: 500; font-size: 13px; margin-right: 4px; }
 .time { margin-left: auto; color: var(--muted); font-size: 13px; }
 .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; }
 .nums a { font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
@@ -229,3 +242,51 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   opacity: 0; pointer-events: none; transition: 0.2s; z-index: 20; max-width: 90vw;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Plan colours: C blue, D yellow (saved sales, form ticks, report) */
+.chip.plan-c input:checked + span { background: #1d6fe0; border-color: #1d6fe0; color: #fff; }
+.chip.plan-d input:checked + span { background: #f5c518; border-color: #f5c518; color: #1f1a00; }
+.count.count-c { background: #1d6fe0; color: #fff; }
+.count.count-d { background: #f5c518; color: #1f1a00; }
+.count.count-c b, .count.count-d b { color: inherit; }
+
+/* Cases */
+.chip-add {
+  padding: 9px 14px; border-radius: 12px; font-size: 15px; font-weight: 550;
+  border: 1px dashed var(--muted); color: var(--brand-2);
+}
+.type-list { display: flex; flex-direction: column; gap: 6px; }
+.type-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.type-row span { font-weight: 600; }
+.type-row button { color: var(--danger); font-size: 14px; font-weight: 600; }
+.menu-list .as-link { background: none; border: 0; padding: 6px 2px; color: var(--brand-2); font-weight: 600; text-align: left; }
+
+/* Monthly report */
+.yearbar { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 12px; }
+.yearbar b { font-size: 22px; letter-spacing: -0.01em; min-width: 70px; text-align: center; }
+.yt-row { display: flex; gap: 28px; }
+.yt-row div { display: flex; align-items: baseline; gap: 6px; }
+.yt-row b { font-size: 34px; line-height: 1; letter-spacing: -0.03em; }
+.yt-row span { color: var(--muted); }
+.year-total .hint { margin: 10px 0 0; }
+.months { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.month { display: flex; flex-direction: column; gap: 8px; }
+.month.current { border-color: var(--brand-2); box-shadow: 0 0 0 1px var(--brand-2); }
+.month.future { opacity: 0.55; }
+.month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.month-head h3 { margin: 0; font-size: 17px; }
+.month-head h3 small { font-size: 12px; font-weight: 600; color: var(--brand-2); margin-left: 6px; }
+.pill.small { padding: 5px 11px; font-size: 12px; }
+.month-nums { display: flex; gap: 18px; align-items: baseline; }
+.month-nums b { font-size: 24px; letter-spacing: -0.02em; }
+.month-nums .muted { color: var(--muted); }
+.month-nums .muted b { font-size: 18px; color: var(--ink-2); }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--brand-2); border-radius: 3px; }
+.mrow { display: flex; flex-direction: column; gap: 6px; }
+.mlbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.month .counts .count { font-size: 13px; padding: 4px 9px; cursor: default; }
+.month .hint { margin: 0; }
