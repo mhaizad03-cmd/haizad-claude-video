@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Daily Tracking</title>
+  <meta name="description" content="Record and count your daily sales by customer type and plan.">
+  <meta name="theme-color" content="#0f5132">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Daily Tracking">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Daily Tracking</h1>
+    <button class="icon-btn" id="menu-btn" aria-label="Menu">
+      <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    </button>
+  </header>
+
+  <section class="datebar">
+    <button class="icon-btn" id="prev-day" aria-label="Previous day">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <label class="date-pick">
+      <span id="date-label"></span>
+      <small id="date-sub"></small>
+      <input type="date" id="date-input" aria-label="Filter by date">
+    </label>
+    <button class="icon-btn" id="next-day" aria-label="Next day">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </section>
+
+  <main class="main">
+    <section class="card summary">
+      <div class="total">
+        <div><b id="total">0</b><span>sales</span></div>
+        <button class="pill" id="today-btn" hidden>Back to today</button>
+        <button class="pill" id="share-btn">Share summary</button>
+      </div>
+      <h3>Customer</h3>
+      <div class="counts" id="cust-counts"></div>
+      <h3>Plan</h3>
+      <div class="counts" id="plan-counts"></div>
+    </section>
+
+    <div class="filter-note" id="filter-note" hidden></div>
+    <section id="list" class="list"></section>
+  </main>
+
+  <button class="fab" id="add-btn">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+    Add sale
+  </button>
+
+  <dialog id="sheet" class="sheet">
+    <form id="form" method="dialog" novalidate>
+      <div class="sheet-head">
+        <button type="button" class="link" data-close>Cancel</button>
+        <h2 id="form-title">New sale</h2>
+        <button type="submit" class="link strong">Save</button>
+      </div>
+      <div class="sheet-body">
+        <div class="field">
+          <span class="lbl">Date</span>
+          <input type="date" name="date" required>
+        </div>
+        <div class="field">
+          <span class="lbl">Customer <em>*</em></span>
+          <div class="chips" id="cust-chips"></div>
+        </div>
+        <div class="field">
+          <span class="lbl">Plan <em>*</em></span>
+          <div class="chips" id="plan-chips"></div>
+        </div>
+        <label class="field">
+          <span class="lbl">Number</span>
+          <input type="tel" name="number" inputmode="tel" autocomplete="off" placeholder="e.g. 012 345 6789">
+        </label>
+        <label class="field">
+          <span class="lbl">Alternate number</span>
+          <input type="tel" name="altNumber" inputmode="tel" autocomplete="off" placeholder="Optional">
+        </label>
+        <label class="field">
+          <span class="lbl">Remarks</span>
+          <textarea name="remarks" rows="3" placeholder="Optional"></textarea>
+        </label>
+        <div class="field">
+          <span class="lbl">Attachments</span>
+          <div class="thumbs" id="form-photos"></div>
+          <label class="add-photo">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            Add photo
+            <input type="file" id="photo-input" accept="image/*" multiple hidden>
+          </label>
+        </div>
+        <p class="form-error" id="form-error" hidden></p>
+        <button type="button" class="danger-btn" id="delete-btn" hidden>Delete this sale</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="menu" class="sheet small">
+    <div class="sheet-head">
+      <span></span><h2>Data</h2>
+      <button type="button" class="link" data-close>Done</button>
+    </div>
+    <div class="sheet-body menu-list">
+      <button type="button" id="export-csv">Export this day as CSV</button>
+      <button type="button" id="export-all-csv">Export all sales as CSV</button>
+      <button type="button" id="backup">Back up everything (with photos)</button>
+      <label class="as-btn">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label>
+      <p class="hint">Your sales are saved only on this device. Back up regularly so you don't lose them if you clear the browser or change phones.</p>
+    </div>
+  </dialog>
+
+  <dialog id="viewer" class="viewer">
+    <img id="viewer-img" alt="">
+    <button class="viewer-close" data-close aria-label="Close">✕</button>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
