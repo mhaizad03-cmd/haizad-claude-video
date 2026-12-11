@@ -108,10 +108,19 @@
 
   <dialog id="menu" class="sheet small">
     <div class="sheet-head">
-      <span></span><h2>Data</h2>
+      <span></span><h2>Menu</h2>
       <button type="button" class="link" data-close>Done</button>
     </div>
     <div class="sheet-body menu-list">
+      <section class="menu-section">
+        <h3>Show on summary</h3>
+        <p class="hint">Untick the ones you don't want in the daily summary. They stay available when you add a sale.</p>
+        <span class="lbl">Customer</span>
+        <div class="chips small" id="show-cust"></div>
+        <span class="lbl">Plan</span>
+        <div class="chips small" id="show-plan"></div>
+      </section>
+      <h3 class="menu-h">Data</h3>
       <button type="button" id="export-csv">Export this day as CSV</button>
       <button type="button" id="export-all-csv">Export all sales as CSV</button>
       <button type="button" id="backup">Back up everything (with photos)</button>

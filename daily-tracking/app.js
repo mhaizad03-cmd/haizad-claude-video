@@ -54,6 +54,20 @@ const db = (() => {
 
 /* ---------- State ---------- */
 
+// Which customer types / plans appear in the summary (the Add sale form always shows them all).
+const SHOW_KEY = 'daily-tracking:summary-show';
+const DEFAULT_SHOW = {
+  customer: ['New', 'MNP', 'TR', 'PC'],
+  plan: ['80', '100', 'New', 'FWA', 'Convergence', 'Fibre'],
+};
+let show = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SHOW_KEY));
+    if (s && Array.isArray(s.customer) && Array.isArray(s.plan)) return s;
+  } catch {}
+  return structuredClone(DEFAULT_SHOW);
+})();
+
 const state = {
   date: ymd(),
   filter: null, // { kind: 'customer'|'plan', value }
@@ -92,8 +106,11 @@ async function render() {
       return `<button class="count${n ? '' : ' zero'}${on ? ' on' : ''}" data-kind="${kind}" data-value="${esc(o)}">${esc(o)} <b>${n}</b></button>`;
     }).join('');
   };
-  countRow($('#cust-counts'), 'customer', CUSTOMERS, 'customer');
-  countRow($('#plan-counts'), 'plan', PLANS, 'plan');
+  if (state.filter && !show[state.filter.kind].includes(state.filter.value)) state.filter = null;
+  countRow($('#cust-counts'), 'customer', CUSTOMERS.filter((o) => show.customer.includes(o)), 'customer');
+  countRow($('#plan-counts'), 'plan', PLANS.filter((o) => show.plan.includes(o)), 'plan');
+  $('#cust-counts').previousElementSibling.hidden = !show.customer.length;
+  $('#plan-counts').previousElementSibling.hidden = !show.plan.length;
 
   const shown = state.filter ? sales.filter((s) => has(s, state.filter.kind, state.filter.value)) : sales;
   const note = $('#filter-note');
@@ -327,6 +344,22 @@ function toCsv(sales) {
   return new Blob(['﻿' + [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
 }
 
+function renderShowOptions() {
+  const html = (kind, options) => options.map((o) =>
+    `<label class="chip"><input type="checkbox" data-show="${kind}" value="${esc(o)}"${show[kind].includes(o) ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('');
+  $('#show-cust').innerHTML = html('customer', CUSTOMERS);
+  $('#show-plan').innerHTML = html('plan', PLANS);
+}
+$('#menu').addEventListener('change', (e) => {
+  const kind = e.target.dataset?.show;
+  if (!kind) return;
+  const opts = kind === 'customer' ? CUSTOMERS : PLANS;
+  const ticked = [...$('#menu').querySelectorAll(`input[data-show="${kind}"]:checked`)].map((i) => i.value);
+  show[kind] = opts.filter((o) => ticked.includes(o));
+  localStorage.setItem(SHOW_KEY, JSON.stringify(show));
+  render();
+});
+
 $('#export-csv').addEventListener('click', async () => {
   download(`sales-${state.date}.csv`, toCsv(await db.byDate(state.date)));
 });
@@ -376,7 +409,7 @@ $('#next-day').addEventListener('click', () => setDate(addDays(state.date, 1)));
 $('#date-input').addEventListener('change', (e) => setDate(e.target.value));
 $('#today-btn').addEventListener('click', () => setDate(ymd()));
 $('#add-btn').addEventListener('click', () => openForm());
-$('#menu-btn').addEventListener('click', () => $('#menu').showModal());
+$('#menu-btn').addEventListener('click', () => { renderShowOptions(); $('#menu').showModal(); });
 
 document.addEventListener('click', (e) => {
   const close = e.target.closest('[data-close]');
