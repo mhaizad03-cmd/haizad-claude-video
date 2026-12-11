@@ -2,6 +2,7 @@
 
 const CUSTOMERS = ['New', 'MNP', 'TR', 'PC', 'DS', 'PMJ', 'CD One Pro', 'CD One Ultra'];
 const PLANS = ['C', 'D', '60SE', '80', '100', 'Supp', 'New', 'FWA', 'Convergence', 'Fibre'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,68 +10,76 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const vals = (s, key) => (Array.isArray(s[key]) ? s[key] : s[key] ? [s[key]] : []);
 const has = (s, key, v) => vals(s, key).includes(v);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// Plan C shows blue and plan D yellow on saved sales.
+const planClass = (p) => (p === 'C' ? ' plan-c' : p === 'D' ? ' plan-d' : '');
 
-// Local calendar date as YYYY-MM-DD (not UTC, so late-night sales land on the right day).
-const ymd = (d = new Date()) => {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
+// Local calendar date as YYYY-MM-DD (not UTC, so late-night records land on the right day).
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
 const fmtDate = (s) => parseYmd(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-/* ---------- IndexedDB ---------- */
+/* ---------- IndexedDB: 'sales' and 'cases', both indexed by date ---------- */
 
 const db = (() => {
   let p;
   const open = () => p ||= new Promise((resolve, reject) => {
-    const req = indexedDB.open('daily-tracking', 1);
+    const req = indexedDB.open('daily-tracking', 2);
     req.onupgradeneeded = () => {
-      const s = req.result.createObjectStore('sales', { keyPath: 'id' });
-      s.createIndex('date', 'date');
+      const d = req.result;
+      for (const name of ['sales', 'cases']) {
+        if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, { keyPath: 'id' }).createIndex('date', 'date');
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-  const run = async (mode, fn) => {
+  const run = async (store, mode, fn) => {
     const d = await open();
     return new Promise((resolve, reject) => {
-      const tx = d.transaction('sales', mode);
-      const r = fn(tx.objectStore('sales'));
+      const tx = d.transaction(store, mode);
+      const r = fn(tx.objectStore(store));
       tx.oncomplete = () => resolve(r?.result);
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
   };
   return {
-    byDate: (date) => run('readonly', (s) => s.index('date').getAll(date)),
-    all: () => run('readonly', (s) => s.getAll()),
-    get: (id) => run('readonly', (s) => s.get(id)),
-    put: (rec) => run('readwrite', (s) => s.put(rec)),
-    del: (id) => run('readwrite', (s) => s.delete(id)),
+    byDate: (store, date) => run(store, 'readonly', (s) => s.index('date').getAll(date)),
+    range: (store, from, to) => run(store, 'readonly', (s) => s.index('date').getAll(IDBKeyRange.bound(from, to))),
+    all: (store) => run(store, 'readonly', (s) => s.getAll()),
+    get: (store, id) => run(store, 'readonly', (s) => s.get(id)),
+    put: (store, rec) => run(store, 'readwrite', (s) => s.put(rec)),
+    del: (store, id) => run(store, 'readwrite', (s) => s.delete(id)),
   };
 })();
 
-/* ---------- State ---------- */
+/* ---------- Settings kept on the device ---------- */
 
-// Which customer types / plans appear in the summary (the Add sale form always shows them all).
+const load = (key, ok, fallback) => {
+  try { const v = JSON.parse(localStorage.getItem(key)); if (ok(v)) return v; } catch {}
+  return structuredClone(fallback);
+};
+
+// Which customer types / plans appear in the sales summary (the Add sale form always shows them all).
 const SHOW_KEY = 'daily-tracking:summary-show';
-const DEFAULT_SHOW = {
+let show = load(SHOW_KEY, (s) => s && Array.isArray(s.customer) && Array.isArray(s.plan), {
   customer: ['New', 'MNP', 'TR', 'PC'],
   plan: ['80', '100', 'New', 'FWA', 'Convergence', 'Fibre'],
-};
-let show = (() => {
-  try {
-    const s = JSON.parse(localStorage.getItem(SHOW_KEY));
-    if (s && Array.isArray(s.customer) && Array.isArray(s.plan)) return s;
-  } catch {}
-  return structuredClone(DEFAULT_SHOW);
-})();
+});
+
+// Submission types for cases; the user can add their own.
+const TYPES_KEY = 'daily-tracking:case-types';
+let caseTypes = load(TYPES_KEY, (t) => Array.isArray(t) && t.length, ['Request', 'Complain']);
+const saveTypes = () => localStorage.setItem(TYPES_KEY, JSON.stringify(caseTypes));
 
 const state = {
+  tab: ['sales', 'cases', 'report'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sales',
   date: ymd(),
-  filter: null, // { kind: 'customer'|'plan', value }
+  year: new Date().getFullYear(),
+  filter: null, // { kind: 'customer'|'plan'|'type', value }
   urls: [],     // object URLs to revoke on re-render
 };
 
@@ -82,11 +91,32 @@ const toast = (msg) => {
   toast.t = setTimeout(() => t.classList.remove('show'), 2200);
 };
 
-/* ---------- Main view ---------- */
+const tel = (n) => `<a href="tel:${esc(n.replace(/[^\d+]/g, ''))}">${esc(n)}</a>`;
+const thumbs = (photos) => (photos || []).map((p) => {
+  const u = URL.createObjectURL(p.blob);
+  state.urls.push(u);
+  return `<button class="thumb" data-view="${u}"><img src="${u}" alt="Attachment"></button>`;
+}).join('');
+const countBtn = (kind, o, n) => {
+  const on = state.filter?.kind === kind && state.filter.value === o;
+  return `<button class="count${n ? '' : ' zero'}${on ? ' on' : ''}" data-kind="${kind}" data-value="${esc(o)}">${esc(o)} <b>${n}</b></button>`;
+};
+
+/* ---------- Rendering ---------- */
 
 async function render() {
   state.urls.forEach(URL.revokeObjectURL);
   state.urls = [];
+
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === state.tab));
+  const report = state.tab === 'report';
+  $('#datebar').hidden = report;
+  $('#day-view').hidden = report;
+  $('#report-view').hidden = !report;
+  $('#add-btn').hidden = report;
+  $('#add-label').textContent = state.tab === 'cases' ? 'Add case' : 'Add sale';
+
+  if (report) return renderReport();
 
   const today = ymd();
   $('#date-input').value = state.date;
@@ -95,29 +125,26 @@ async function render() {
   $('#date-sub').textContent = diff === 0 ? 'Today' : diff === -1 ? 'Yesterday' : diff === 1 ? 'Tomorrow' : 'Tap to pick a date';
   $('#today-btn').hidden = diff === 0;
 
-  const sales = (await db.byDate(state.date)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return state.tab === 'cases' ? renderCases() : renderSales();
+}
+
+async function renderSales() {
+  const sales = (await db.byDate('sales', state.date)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   $('#total').textContent = sales.length;
   $('#total-word').textContent = sales.length === 1 ? 'sale' : 'sales';
+  $('#sales-breakdown').hidden = false;
+  $('#case-breakdown').hidden = true;
 
-  const countRow = (el, kind, options, key) => {
-    el.innerHTML = options.map((o) => {
-      const n = sales.filter((s) => has(s, key, o)).length;
-      const on = state.filter?.kind === kind && state.filter.value === o;
-      return `<button class="count${n ? '' : ' zero'}${on ? ' on' : ''}" data-kind="${kind}" data-value="${esc(o)}">${esc(o)} <b>${n}</b></button>`;
-    }).join('');
-  };
-  if (state.filter && !show[state.filter.kind].includes(state.filter.value)) state.filter = null;
-  countRow($('#cust-counts'), 'customer', CUSTOMERS.filter((o) => show.customer.includes(o)), 'customer');
-  countRow($('#plan-counts'), 'plan', PLANS.filter((o) => show.plan.includes(o)), 'plan');
+  if (state.filter && !show[state.filter.kind]?.includes(state.filter.value)) state.filter = null;
+  const row = (kind, options) => options.filter((o) => show[kind].includes(o))
+    .map((o) => countBtn(kind, o, sales.filter((s) => has(s, kind, o)).length)).join('');
+  $('#cust-counts').innerHTML = row('customer', CUSTOMERS);
+  $('#plan-counts').innerHTML = row('plan', PLANS);
   $('#cust-counts').previousElementSibling.hidden = !show.customer.length;
   $('#plan-counts').previousElementSibling.hidden = !show.plan.length;
 
   const shown = state.filter ? sales.filter((s) => has(s, state.filter.kind, state.filter.value)) : sales;
-  const note = $('#filter-note');
-  note.hidden = !state.filter;
-  if (state.filter) {
-    note.innerHTML = `<span>Showing ${shown.length} with ${state.filter.kind} <b>${esc(state.filter.value)}</b></span><button id="clear-filter">Show all</button>`;
-  }
+  renderFilterNote(shown.length);
 
   const list = $('#list');
   if (!shown.length) {
@@ -125,14 +152,9 @@ async function render() {
     return;
   }
   list.innerHTML = shown.map((s) => {
-    const photos = (s.photos || []).map((p) => {
-      const u = URL.createObjectURL(p.blob);
-      state.urls.push(u);
-      return `<button class="thumb" data-view="${u}"><img src="${u}" alt="Attachment"></button>`;
-    }).join('');
-    const tel = (n) => `<a href="tel:${esc(n.replace(/[^\d+]/g, ''))}">${esc(n)}</a>`;
-    return `<article class="card item" data-id="${s.id}">
-      <div class="item-top">${vals(s, 'customer').map((v) => `<span class="tag">${esc(v)}</span>`).join('')}${vals(s, 'plan').map((v) => `<span class="tag plan">${esc(v)}</span>`).join('')}<span class="time">${fmtTime(s.createdAt)}</span></div>
+    const photos = thumbs(s.photos);
+    return `<article class="card item" data-store="sales" data-id="${s.id}">
+      <div class="item-top">${vals(s, 'customer').map((v) => `<span class="tag">${esc(v)}</span>`).join('')}${vals(s, 'plan').map((v) => `<span class="tag plan${planClass(v)}">${esc(v)}</span>`).join('')}<span class="time">${fmtTime(s.createdAt)}</span></div>
       ${s.number || s.altNumber ? `<div class="nums">${s.number ? `<span>${tel(s.number)}</span>` : ''}${s.altNumber ? `<span><small>Alt</small> ${tel(s.altNumber)}</span>` : ''}</div>` : ''}
       ${s.remarks ? `<div class="remarks">${esc(s.remarks)}</div>` : ''}
       ${photos ? `<div class="thumbs">${photos}</div>` : ''}
@@ -140,64 +162,123 @@ async function render() {
   }).join('');
 }
 
-function setDate(d) {
-  if (!d) return;
-  state.date = d;
-  state.filter = null;
-  render();
-}
+async function renderCases() {
+  const cases = (await db.byDate('cases', state.date)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  $('#total').textContent = cases.length;
+  $('#total-word').textContent = cases.length === 1 ? 'case' : 'cases';
+  $('#sales-breakdown').hidden = true;
+  $('#case-breakdown').hidden = false;
 
-/* ---------- Add / edit form ---------- */
+  // Types in use that were later removed from the list still get counted.
+  const types = [...caseTypes, ...new Set(cases.map((c) => c.type).filter((t) => t && !caseTypes.includes(t)))];
+  if (state.filter && (state.filter.kind !== 'type' || !types.includes(state.filter.value))) state.filter = null;
+  $('#type-counts').innerHTML = types.map((t) => countBtn('type', t, cases.filter((c) => c.type === t).length)).join('');
 
-const form = $('#form');
-const sheet = $('#sheet');
-let editing = null;   // record being edited, or null for new
-let formPhotos = [];  // [{ id, blob, url }]
+  const shown = state.filter ? cases.filter((c) => c.type === state.filter.value) : cases;
+  renderFilterNote(shown.length);
 
-const chipHtml = (name, options) => options.map((o) =>
-  `<label class="chip"><input type="checkbox" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
-$('#cust-chips').innerHTML = chipHtml('customer', CUSTOMERS);
-$('#plan-chips').innerHTML = chipHtml('plan', PLANS);
-
-function renderFormPhotos() {
-  $('#form-photos').innerHTML = formPhotos.map((p) =>
-    `<div class="thumb"><img src="${p.url}" alt="Attachment" data-view="${p.url}"><button type="button" class="rm" data-rm="${p.id}" aria-label="Remove photo">✕</button></div>`).join('');
-}
-
-function clearFormPhotos() {
-  formPhotos.forEach((p) => URL.revokeObjectURL(p.url));
-  formPhotos = [];
-}
-
-function openForm(rec = null) {
-  editing = rec;
-  form.reset();
-  clearFormPhotos();
-  $('#form-error').hidden = true;
-  $('#form-title').textContent = rec ? 'Edit sale' : 'New sale';
-  $('#delete-btn').hidden = !rec;
-  // New sales get today's date automatically.
-  form.date.value = rec ? rec.date : ymd();
-  if (rec) {
-    for (const key of ['customer', 'plan']) {
-      for (const v of vals(rec, key)) { const el = form.querySelector(`input[name=${key}][value="${CSS.escape(v)}"]`); if (el) el.checked = true; }
-    }
-    form.number.value = rec.number || '';
-    form.altNumber.value = rec.altNumber || '';
-    form.remarks.value = rec.remarks || '';
-    formPhotos = (rec.photos || []).map((p) => ({ ...p, url: URL.createObjectURL(p.blob) }));
+  const list = $('#list');
+  if (!shown.length) {
+    list.innerHTML = `<div class="empty">${cases.length ? 'No cases match this filter.' : 'No cases recorded on this date.<br>Tap <b>Add case</b> to record one.'}</div>`;
+    return;
   }
-  renderFormPhotos();
-  sheet.showModal();
-  $('.sheet-body', sheet).scrollTop = 0;
+  list.innerHTML = shown.map((c) => {
+    const photos = thumbs(c.photos);
+    return `<article class="card item" data-store="cases" data-id="${c.id}">
+      <div class="item-top"><span class="tag">${esc(c.type)}</span><span class="time">${fmtTime(c.createdAt)}</span></div>
+      ${c.caseId ? `<div class="case-id"><small>Case ID</small>${esc(c.caseId)}</div>` : ''}
+      ${c.phone ? `<div class="nums"><span>${tel(c.phone)}</span></div>` : ''}
+      ${c.remarks ? `<div class="remarks">${esc(c.remarks)}</div>` : ''}
+      ${photos ? `<div class="thumbs">${photos}</div>` : ''}
+    </article>`;
+  }).join('');
 }
 
-function closeForm() {
-  sheet.close();
-  clearFormPhotos();
-  renderFormPhotos();
-  editing = null;
+function renderFilterNote(n) {
+  const note = $('#filter-note');
+  note.hidden = !state.filter;
+  if (state.filter) {
+    const kind = state.filter.kind === 'type' ? 'type' : state.filter.kind;
+    note.innerHTML = `<span>Showing ${n} with ${kind} <b>${esc(state.filter.value)}</b></span><button id="clear-filter">Show all</button>`;
+  }
 }
+
+/* ---------- Monthly report ---------- */
+
+const countsFor = (sales, key, options) => {
+  const extra = [...new Set(sales.flatMap((s) => vals(s, key)))].filter((v) => !options.includes(v));
+  return [...options, ...extra].map((o) => [o, sales.filter((s) => has(s, key, o)).length]).filter(([, n]) => n);
+};
+const caseCounts = (cases) => {
+  const types = [...caseTypes, ...new Set(cases.map((c) => c.type).filter((t) => t && !caseTypes.includes(t)))];
+  return types.map((t) => [t, cases.filter((c) => c.type === t).length]).filter(([, n]) => n);
+};
+
+async function yearData(year) {
+  const [sales, cases] = await Promise.all([
+    db.range('sales', `${year}-01-01`, `${year}-12-31`),
+    db.range('cases', `${year}-01-01`, `${year}-12-31`),
+  ]);
+  return MONTHS.map((name, i) => {
+    const prefix = `${year}-${pad(i + 1)}-`;
+    return { name, i, sales: sales.filter((s) => s.date.startsWith(prefix)), cases: cases.filter((c) => c.date.startsWith(prefix)) };
+  });
+}
+
+async function renderReport() {
+  const year = state.year;
+  $('#year-label').textContent = year;
+  const months = await yearData(year);
+  const now = new Date();
+  const totalSales = months.reduce((a, m) => a + m.sales.length, 0);
+  const totalCases = months.reduce((a, m) => a + m.cases.length, 0);
+  const best = months.reduce((b, m) => (m.sales.length > (b?.sales.length || 0) ? m : b), null);
+
+  $('#year-total').innerHTML = `
+    <div class="yt-row">
+      <div><b>${totalSales}</b><span>sales in ${year}</span></div>
+      <div><b>${totalCases}</b><span>cases</span></div>
+    </div>
+    ${best ? `<p class="hint">Best month: <b>${best.name}</b> with ${best.sales.length} ${best.sales.length === 1 ? 'sale' : 'sales'}</p>` : ''}`;
+
+  const max = Math.max(1, ...months.map((m) => m.sales.length));
+  const chips = (rows, plan) => rows.map(([o, n]) => `<span class="count${plan ? planClass(o).replace(' plan-', ' count-') : ''}">${esc(o)} <b>${n}</b></span>`).join('');
+  $('#months').innerHTML = months.map((m) => {
+    const current = year === now.getFullYear() && m.i === now.getMonth();
+    const future = year > now.getFullYear() || (year === now.getFullYear() && m.i > now.getMonth());
+    const cust = countsFor(m.sales, 'customer', CUSTOMERS);
+    const plan = countsFor(m.sales, 'plan', PLANS);
+    const types = caseCounts(m.cases);
+    const empty = !m.sales.length && !m.cases.length;
+    return `<article class="card month${current ? ' current' : ''}${future ? ' future' : ''}" id="month-${m.i}">
+      <div class="month-head">
+        <h3>${m.name}${current ? ' <small>This month</small>' : ''}</h3>
+        ${empty ? '' : `<button class="pill small" data-share-month="${m.i}">Share</button>`}
+      </div>
+      <div class="month-nums">
+        <div><b>${m.sales.length}</b> ${m.sales.length === 1 ? 'sale' : 'sales'}</div>
+        <div class="muted"><b>${m.cases.length}</b> ${m.cases.length === 1 ? 'case' : 'cases'}</div>
+      </div>
+      <div class="bar"><i style="width:${(m.sales.length / max) * 100}%"></i></div>
+      ${cust.length ? `<div class="mrow"><span class="mlbl">Customer</span><div class="counts">${chips(cust)}</div></div>` : ''}
+      ${plan.length ? `<div class="mrow"><span class="mlbl">Plan</span><div class="counts">${chips(plan, true)}</div></div>` : ''}
+      ${types.length ? `<div class="mrow"><span class="mlbl">Cases</span><div class="counts">${chips(types)}</div></div>` : ''}
+      ${empty ? `<p class="hint">${future ? 'Not started yet.' : 'Nothing recorded.'}</p>` : ''}
+    </article>`;
+  }).join('');
+}
+
+async function monthText(year, i) {
+  const m = (await yearData(year))[i];
+  const lines = [`Monthly report – ${m.name} ${year}`, `Sales: ${m.sales.length}`, `Cases: ${m.cases.length}`, ''];
+  const block = (title, rows) => { if (!rows.length) return; lines.push(title + ':'); rows.forEach(([o, n]) => lines.push(`• ${o}: ${n}`)); lines.push(''); };
+  block('Customer', countsFor(m.sales, 'customer', CUSTOMERS));
+  block('Plan', countsFor(m.sales, 'plan', PLANS));
+  block('Cases', caseCounts(m.cases));
+  return lines.join('\n').trim();
+}
+
+/* ---------- Shared form helpers (photos) ---------- */
 
 // Shrink photos so the phone's storage doesn't fill up: longest side 1600px, JPEG.
 async function compress(file) {
@@ -205,8 +286,7 @@ async function compress(file) {
     const url = URL.createObjectURL(file);
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
     URL.revokeObjectURL(url);
-    const max = 1600;
-    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
@@ -218,27 +298,90 @@ async function compress(file) {
   }
 }
 
-$('#photo-input').addEventListener('change', async (e) => {
-  const files = [...e.target.files];
-  e.target.value = '';
-  for (const f of files) {
-    if (!f.type.startsWith('image/')) continue;
-    const blob = await compress(f);
-    formPhotos.push({ id: uid(), blob, url: URL.createObjectURL(blob) });
-  }
-  renderFormPhotos();
-});
+function photoPicker(input, box) {
+  const api = {
+    list: [], // [{ id, blob, url }]
+    render() {
+      box.innerHTML = api.list.map((p) =>
+        `<div class="thumb"><img src="${p.url}" alt="Attachment" data-view="${p.url}"><button type="button" class="rm" data-rm="${p.id}" aria-label="Remove photo">✕</button></div>`).join('');
+    },
+    set(photos) {
+      api.clear();
+      api.list = (photos || []).map((p) => ({ ...p, url: URL.createObjectURL(p.blob) }));
+      api.render();
+    },
+    clear() { api.list.forEach((p) => URL.revokeObjectURL(p.url)); api.list = []; api.render(); },
+    value: () => api.list.map(({ id, blob }) => ({ id, blob })),
+  };
+  input.addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      const blob = await compress(f);
+      api.list.push({ id: uid(), blob, url: URL.createObjectURL(blob) });
+    }
+    api.render();
+  });
+  box.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) {
+      const i = api.list.findIndex((p) => p.id === rm.dataset.rm);
+      if (i > -1) { URL.revokeObjectURL(api.list[i].url); api.list.splice(i, 1); api.render(); }
+      return;
+    }
+    const v = e.target.closest('[data-view]');
+    if (v) openViewer(v.dataset.view);
+  });
+  return api;
+}
 
-$('#form-photos').addEventListener('click', (e) => {
-  const rm = e.target.closest('[data-rm]');
-  if (rm) {
-    const i = formPhotos.findIndex((p) => p.id === rm.dataset.rm);
-    if (i > -1) { URL.revokeObjectURL(formPhotos[i].url); formPhotos.splice(i, 1); renderFormPhotos(); }
-    return;
+function showError(el, msg) {
+  el.textContent = msg;
+  el.hidden = false;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function afterSave(date, msg) {
+  state.date = date;
+  state.filter = null;
+  await render();
+  toast(msg);
+}
+
+/* ---------- Sale form ---------- */
+
+const form = $('#form');
+const sheet = $('#sheet');
+const salePhotos = photoPicker($('#photo-input'), $('#form-photos'));
+let editing = null; // sale being edited, or null for new
+
+const chipHtml = (name, options, type = 'checkbox') => options.map((o) =>
+  `<label class="chip${name === 'plan' ? planClass(o) : ''}"><input type="${type}" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
+$('#cust-chips').innerHTML = chipHtml('customer', CUSTOMERS);
+$('#plan-chips').innerHTML = chipHtml('plan', PLANS);
+
+function openForm(rec = null) {
+  editing = rec;
+  form.reset();
+  $('#form-error').hidden = true;
+  $('#form-title').textContent = rec ? 'Edit sale' : 'New sale';
+  $('#delete-btn').hidden = !rec;
+  form.date.value = rec ? rec.date : ymd(); // new sales get today's date automatically
+  if (rec) {
+    for (const key of ['customer', 'plan']) {
+      for (const v of vals(rec, key)) { const el = form.querySelector(`input[name=${key}][value="${CSS.escape(v)}"]`); if (el) el.checked = true; }
+    }
+    form.number.value = rec.number || '';
+    form.altNumber.value = rec.altNumber || '';
+    form.remarks.value = rec.remarks || '';
   }
-  const v = e.target.closest('[data-view]');
-  if (v) openViewer(v.dataset.view);
-});
+  salePhotos.set(rec?.photos);
+  sheet.showModal();
+  $('.sheet-body', sheet).scrollTop = 0;
+}
+
+function closeForm() { sheet.close(); salePhotos.clear(); editing = null; }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -247,10 +390,7 @@ form.addEventListener('submit', async (e) => {
   const plan = fd.getAll('plan');
   const err = $('#form-error');
   if (!customer.length || !plan.length) {
-    err.textContent = !customer.length && !plan.length ? 'Please choose a customer type and a plan.' : !customer.length ? 'Please choose a customer type.' : 'Please choose a plan.';
-    err.hidden = false;
-    err.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
+    return showError(err, !customer.length && !plan.length ? 'Please choose a customer type and a plan.' : !customer.length ? 'Please choose a customer type.' : 'Please choose a plan.');
   }
   const now = new Date().toISOString();
   const date = fd.get('date') || ymd();
@@ -264,29 +404,104 @@ form.addEventListener('submit', async (e) => {
     number: fd.get('number').trim(),
     altNumber: fd.get('altNumber').trim(),
     remarks: fd.get('remarks').trim(),
-    photos: formPhotos.map(({ id, blob }) => ({ id, blob })),
+    photos: salePhotos.value(),
   };
-  try {
-    await db.put(rec);
-  } catch (ex) {
-    err.textContent = 'Could not save: ' + (ex?.message || ex);
-    err.hidden = false;
-    return;
-  }
+  try { await db.put('sales', rec); } catch (ex) { return showError(err, 'Could not save: ' + (ex?.message || ex)); }
   const wasNew = !editing;
   closeForm();
-  if (date !== state.date) state.date = date;
-  state.filter = null;
-  await render();
-  toast(wasNew ? 'Sale added' : 'Sale updated');
+  afterSave(date, wasNew ? 'Sale added' : 'Sale updated');
 });
 
 $('#delete-btn').addEventListener('click', async () => {
   if (!editing || !confirm('Delete this sale? This cannot be undone.')) return;
-  await db.del(editing.id);
+  await db.del('sales', editing.id);
   closeForm();
   render();
   toast('Sale deleted');
+});
+
+/* ---------- Case form ---------- */
+
+const caseForm = $('#case-form');
+const caseSheet = $('#case-sheet');
+const casePhotos = photoPicker($('#case-photo-input'), $('#case-photos'));
+let editingCase = null;
+
+function renderTypeChips(selected) {
+  const types = selected && !caseTypes.includes(selected) ? [...caseTypes, selected] : caseTypes;
+  $('#type-chips').innerHTML = chipHtml('type', types, 'radio') +
+    '<button type="button" class="chip-add" id="add-type">+ New type</button>';
+  if (selected) { const el = caseForm.querySelector(`input[name=type][value="${CSS.escape(selected)}"]`); if (el) el.checked = true; }
+}
+
+function addType() {
+  const name = (prompt('Name of the new submission type:') || '').trim();
+  if (!name) return null;
+  const found = caseTypes.find((t) => t.toLowerCase() === name.toLowerCase());
+  if (found) return found;
+  caseTypes.push(name);
+  saveTypes();
+  toast(`Added “${name}”`);
+  return name;
+}
+
+function openCaseForm(rec = null) {
+  editingCase = rec;
+  caseForm.reset();
+  $('#case-form-error').hidden = true;
+  $('#case-form-title').textContent = rec ? 'Edit case' : 'New case';
+  $('#case-delete-btn').hidden = !rec;
+  caseForm.date.value = rec ? rec.date : ymd(); // new cases get today's date automatically
+  renderTypeChips(rec?.type);
+  if (rec) {
+    caseForm.phone.value = rec.phone || '';
+    caseForm.caseId.value = rec.caseId || '';
+    caseForm.remarks.value = rec.remarks || '';
+  }
+  casePhotos.set(rec?.photos);
+  caseSheet.showModal();
+  $('.sheet-body', caseSheet).scrollTop = 0;
+}
+
+function closeCaseForm() { caseSheet.close(); casePhotos.clear(); editingCase = null; }
+
+$('#type-chips').addEventListener('click', (e) => {
+  if (!e.target.closest('#add-type')) return;
+  const name = addType();
+  if (name) renderTypeChips(name);
+});
+
+caseForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(caseForm);
+  const type = fd.get('type');
+  const err = $('#case-form-error');
+  if (!type) return showError(err, 'Please choose a submission type.');
+  const now = new Date().toISOString();
+  const date = fd.get('date') || ymd();
+  const rec = {
+    id: editingCase?.id || uid(),
+    date,
+    createdAt: editingCase?.createdAt || now,
+    updatedAt: now,
+    type,
+    phone: fd.get('phone').trim(),
+    caseId: fd.get('caseId').trim(),
+    remarks: fd.get('remarks').trim(),
+    photos: casePhotos.value(),
+  };
+  try { await db.put('cases', rec); } catch (ex) { return showError(err, 'Could not save: ' + (ex?.message || ex)); }
+  const wasNew = !editingCase;
+  closeCaseForm();
+  afterSave(date, wasNew ? 'Case added' : 'Case updated');
+});
+
+$('#case-delete-btn').addEventListener('click', async () => {
+  if (!editingCase || !confirm('Delete this case? This cannot be undone.')) return;
+  await db.del('cases', editingCase.id);
+  closeCaseForm();
+  render();
+  toast('Case deleted');
 });
 
 /* ---------- Photo viewer ---------- */
@@ -298,30 +513,35 @@ function openViewer(url) {
 }
 viewer.addEventListener('click', () => viewer.close());
 
-/* ---------- Summary sharing + exports ---------- */
+/* ---------- Sharing + exports ---------- */
 
 async function summaryText() {
-  const sales = await db.byDate(state.date);
+  const block = (lines, title, rows) => { if (!rows.length) return; lines.push(title + ':'); rows.forEach(([o, n]) => lines.push(`• ${o}: ${n}`)); lines.push(''); };
+  if (state.tab === 'cases') {
+    const cases = await db.byDate('cases', state.date);
+    const lines = [`Submission cases – ${fmtDate(state.date)}`, `Total: ${cases.length}`, ''];
+    block(lines, 'Type', caseCounts(cases));
+    return lines.join('\n').trim();
+  }
+  const sales = await db.byDate('sales', state.date);
   const lines = [`Daily sales – ${fmtDate(state.date)}`, `Total: ${sales.length}`, ''];
-  const block = (title, options, key) => {
-    const rows = options.map((o) => [o, sales.filter((s) => has(s, key, o)).length]).filter(([, n]) => n);
-    if (!rows.length) return;
-    lines.push(title + ':');
-    rows.forEach(([o, n]) => lines.push(`• ${o}: ${n}`));
-    lines.push('');
-  };
-  block('Customer', CUSTOMERS, 'customer');
-  block('Plan', PLANS, 'plan');
+  block(lines, 'Customer', countsFor(sales, 'customer', CUSTOMERS));
+  block(lines, 'Plan', countsFor(sales, 'plan', PLANS));
   return lines.join('\n').trim();
 }
 
-$('#share-btn').addEventListener('click', async () => {
-  const text = await summaryText();
+async function share(text) {
   if (navigator.share) {
     try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(text); toast('Summary copied'); }
-  catch { prompt('Copy this summary:', text); }
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { prompt('Copy this:', text); }
+}
+
+$('#share-btn').addEventListener('click', async () => share(await summaryText()));
+$('#months').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-share-month]');
+  if (b) share(await monthText(state.year, Number(b.dataset.shareMonth)));
 });
 
 function download(name, blob) {
@@ -334,22 +554,81 @@ function download(name, blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-function toCsv(sales) {
+function csv(head, rows) {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Date', 'Time', 'Customer', 'Plan', 'Number', 'Alternate number', 'Remarks', 'Photos'];
-  const rows = sales
-    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
-    .map((s) => [s.date, fmtTime(s.createdAt), vals(s, 'customer').join(' + '), vals(s, 'plan').join(' + '), s.number, s.altNumber, s.remarks, (s.photos || []).length]);
   // BOM so Excel opens it as UTF-8.
   return new Blob(['﻿' + [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
 }
+const byTime = (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt);
+const salesCsv = (sales) => csv(['Date', 'Time', 'Customer', 'Plan', 'Number', 'Alternate number', 'Remarks', 'Photos'],
+  sales.sort(byTime).map((s) => [s.date, fmtTime(s.createdAt), vals(s, 'customer').join(' + '), vals(s, 'plan').join(' + '), s.number, s.altNumber, s.remarks, (s.photos || []).length]));
+const casesCsv = (cases) => csv(['Date', 'Time', 'Submission type', 'Case ID', 'Phone number', 'Remarks', 'Photos'],
+  cases.sort(byTime).map((c) => [c.date, fmtTime(c.createdAt), c.type, c.caseId, c.phone, c.remarks, (c.photos || []).length]));
 
-function renderShowOptions() {
+$('#export-csv').addEventListener('click', async () => download(`sales-${state.date}.csv`, salesCsv(await db.byDate('sales', state.date))));
+$('#export-all-csv').addEventListener('click', async () => download(`sales-all-${ymd()}.csv`, salesCsv(await db.all('sales'))));
+$('#export-cases-csv').addEventListener('click', async () => download(`cases-${state.date}.csv`, casesCsv(await db.byDate('cases', state.date))));
+$('#export-all-cases-csv').addEventListener('click', async () => download(`cases-all-${ymd()}.csv`, casesCsv(await db.all('cases'))));
+
+const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+const dataUrlToBlob = async (u) => (await fetch(u)).blob();
+const packPhotos = async (recs) => {
+  const out = [];
+  for (const r of recs) out.push({ ...r, photos: await Promise.all((r.photos || []).map(async (p) => ({ id: p.id, data: await blobToDataUrl(p.blob) }))) });
+  return out;
+};
+
+$('#backup').addEventListener('click', async () => {
+  const sales = await packPhotos(await db.all('sales'));
+  const cases = await packPhotos(await db.all('cases'));
+  download(`daily-tracking-backup-${ymd()}.json`, new Blob([JSON.stringify({
+    app: 'daily-tracking', version: 2, exportedAt: new Date().toISOString(), sales, cases, caseTypes, show,
+  })], { type: 'application/json' }));
+  toast(`Backed up ${sales.length} sales and ${cases.length} cases`);
+});
+
+$('#restore').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'daily-tracking' || !Array.isArray(data.sales)) throw new Error('This is not a Daily Tracking backup.');
+    const put = async (store, list) => {
+      let n = 0;
+      for (const r of list || []) {
+        if (!r.id || !r.date) continue;
+        const photos = await Promise.all((r.photos || []).map(async (p) => ({ id: p.id || uid(), blob: await dataUrlToBlob(p.data) })));
+        await db.put(store, { ...r, photos });
+        n++;
+      }
+      return n;
+    };
+    const ns = await put('sales', data.sales);
+    const nc = await put('cases', data.cases);
+    if (Array.isArray(data.caseTypes)) {
+      for (const t of data.caseTypes) if (!caseTypes.includes(t)) caseTypes.push(t);
+      saveTypes();
+    }
+    $('#menu').close();
+    render();
+    toast(`Restored ${ns} sales and ${nc} cases`);
+  } catch (ex) {
+    alert('Restore failed: ' + (ex?.message || ex));
+  }
+});
+
+/* ---------- Menu settings ---------- */
+
+function renderMenu() {
   const html = (kind, options) => options.map((o) =>
     `<label class="chip"><input type="checkbox" data-show="${kind}" value="${esc(o)}"${show[kind].includes(o) ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('');
   $('#show-cust').innerHTML = html('customer', CUSTOMERS);
   $('#show-plan').innerHTML = html('plan', PLANS);
+  $('#type-list').innerHTML = caseTypes.map((t, i) =>
+    `<div class="type-row"><span>${esc(t)}</span>${caseTypes.length > 1 ? `<button type="button" data-rm-type="${i}" aria-label="Remove ${esc(t)}">Remove</button>` : ''}</div>`).join('');
 }
+
 $('#menu').addEventListener('change', (e) => {
   const kind = e.target.dataset?.show;
   if (!kind) return;
@@ -360,69 +639,65 @@ $('#menu').addEventListener('change', (e) => {
   render();
 });
 
-$('#export-csv').addEventListener('click', async () => {
-  download(`sales-${state.date}.csv`, toCsv(await db.byDate(state.date)));
-});
-$('#export-all-csv').addEventListener('click', async () => {
-  download(`sales-all-${ymd()}.csv`, toCsv(await db.all()));
-});
-
-const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
-const dataUrlToBlob = async (u) => (await fetch(u)).blob();
-
-$('#backup').addEventListener('click', async () => {
-  const sales = await db.all();
-  const out = [];
-  for (const s of sales) {
-    out.push({ ...s, photos: await Promise.all((s.photos || []).map(async (p) => ({ id: p.id, data: await blobToDataUrl(p.blob) }))) });
-  }
-  download(`daily-tracking-backup-${ymd()}.json`, new Blob([JSON.stringify({ app: 'daily-tracking', version: 1, exportedAt: new Date().toISOString(), sales: out })], { type: 'application/json' }));
-  toast(`Backed up ${out.length} sales`);
-});
-
-$('#restore').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (data.app !== 'daily-tracking' || !Array.isArray(data.sales)) throw new Error('This is not a Daily Tracking backup.');
-    let n = 0;
-    for (const s of data.sales) {
-      if (!s.id || !s.date) continue;
-      const photos = await Promise.all((s.photos || []).map(async (p) => ({ id: p.id || uid(), blob: await dataUrlToBlob(p.data) })));
-      await db.put({ ...s, photos });
-      n++;
-    }
-    $('#menu').close();
+$('#menu').addEventListener('click', (e) => {
+  const rm = e.target.closest('[data-rm-type]');
+  if (rm) {
+    const t = caseTypes[Number(rm.dataset.rmType)];
+    if (!confirm(`Remove “${t}” from the list? Cases already saved as “${t}” keep it.`)) return;
+    caseTypes.splice(Number(rm.dataset.rmType), 1);
+    saveTypes();
+    renderMenu();
     render();
-    toast(`Restored ${n} sales`);
-  } catch (ex) {
-    alert('Restore failed: ' + (ex?.message || ex));
+    return;
   }
+  if (e.target.closest('#add-type-menu') && addType()) { renderMenu(); render(); }
 });
 
 /* ---------- Wiring ---------- */
 
+function setDate(d) {
+  if (!d) return;
+  state.date = d;
+  state.filter = null;
+  render();
+}
+
+function setTab(tab) {
+  if (tab === state.tab) return;
+  state.tab = tab;
+  state.filter = null;
+  history.replaceState(null, '', tab === 'sales' ? location.pathname : `#${tab}`);
+  window.scrollTo(0, 0);
+  render().then(() => {
+    // Open the report at the current month.
+    if (tab === 'report' && state.year === new Date().getFullYear()) {
+      $(`#month-${new Date().getMonth()}`)?.scrollIntoView({ block: 'center' });
+    }
+  });
+}
+
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
 $('#prev-day').addEventListener('click', () => setDate(addDays(state.date, -1)));
 $('#next-day').addEventListener('click', () => setDate(addDays(state.date, 1)));
 $('#date-input').addEventListener('change', (e) => setDate(e.target.value));
 $('#today-btn').addEventListener('click', () => setDate(ymd()));
-$('#add-btn').addEventListener('click', () => openForm());
-$('#menu-btn').addEventListener('click', () => { renderShowOptions(); $('#menu').showModal(); });
+$('#prev-year').addEventListener('click', () => { state.year--; render(); });
+$('#next-year').addEventListener('click', () => { state.year++; render(); });
+$('#add-btn').addEventListener('click', () => (state.tab === 'cases' ? openCaseForm() : openForm()));
+$('#menu-btn').addEventListener('click', () => { renderMenu(); $('#menu').showModal(); });
 
+const closers = new Map([[sheet, closeForm], [caseSheet, closeCaseForm]]);
+const closeDialog = (dlg) => (closers.get(dlg) || (() => dlg.close()))();
 document.addEventListener('click', (e) => {
   const close = e.target.closest('[data-close]');
-  if (close) {
-    const dlg = close.closest('dialog');
-    if (dlg === sheet) closeForm(); else dlg?.close();
-  }
+  if (close) { const dlg = close.closest('dialog'); if (dlg) closeDialog(dlg); }
 });
 // Tapping the dark area outside a sheet closes it.
-for (const dlg of [sheet, $('#menu')]) {
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) (dlg === sheet ? closeForm() : dlg.close()); });
+for (const dlg of [sheet, caseSheet, $('#menu')]) {
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(dlg); });
 }
-sheet.addEventListener('cancel', () => { clearFormPhotos(); editing = null; });
+sheet.addEventListener('cancel', () => { salePhotos.clear(); editing = null; });
+caseSheet.addEventListener('cancel', () => { casePhotos.clear(); editingCase = null; });
 
 document.querySelector('.summary').addEventListener('click', (e) => {
   const c = e.target.closest('.count');
@@ -441,7 +716,9 @@ $('#list').addEventListener('click', async (e) => {
   const v = e.target.closest('[data-view]');
   if (v) { openViewer(v.dataset.view); return; }
   const item = e.target.closest('.item');
-  if (item) openForm(await db.get(item.dataset.id));
+  if (!item) return;
+  const rec = await db.get(item.dataset.store, item.dataset.id);
+  if (rec) (item.dataset.store === 'cases' ? openCaseForm(rec) : openForm(rec));
 });
 
 // If the app stays open past midnight, jump to the new day when it comes back into view.

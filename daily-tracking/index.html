@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Daily Tracking</title>
-  <meta name="description" content="Record and count your daily sales by customer type and plan.">
+  <meta name="description" content="Record daily sales and submission cases, with monthly reports.">
   <meta name="theme-color" content="#0f5132">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,7 +23,13 @@
     </button>
   </header>
 
-  <section class="datebar">
+  <nav class="tabs" aria-label="Section">
+    <button type="button" class="tab" data-tab="sales">Sales</button>
+    <button type="button" class="tab" data-tab="cases">Cases</button>
+    <button type="button" class="tab" data-tab="report">Report</button>
+  </nav>
+
+  <section class="datebar" id="datebar">
     <button class="icon-btn" id="prev-day" aria-label="Previous day">
       <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
@@ -37,26 +43,46 @@
     </button>
   </section>
 
-  <main class="main">
+  <main class="main" id="day-view">
     <section class="card summary">
       <div class="total">
         <div><b id="total">0</b><span id="total-word">sales</span></div>
         <button class="pill" id="today-btn" hidden>Back to today</button>
         <button class="pill" id="share-btn">Share summary</button>
       </div>
-      <h3>Customer</h3>
-      <div class="counts" id="cust-counts"></div>
-      <h3>Plan</h3>
-      <div class="counts" id="plan-counts"></div>
+      <div id="sales-breakdown">
+        <h3>Customer</h3>
+        <div class="counts" id="cust-counts"></div>
+        <h3>Plan</h3>
+        <div class="counts" id="plan-counts"></div>
+      </div>
+      <div id="case-breakdown" hidden>
+        <h3>Submission type</h3>
+        <div class="counts" id="type-counts"></div>
+      </div>
     </section>
 
     <div class="filter-note" id="filter-note" hidden></div>
     <section id="list" class="list"></section>
   </main>
 
+  <main class="main" id="report-view" hidden>
+    <div class="yearbar">
+      <button class="icon-btn" id="prev-year" aria-label="Previous year">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <b id="year-label"></b>
+      <button class="icon-btn" id="next-year" aria-label="Next year">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <section class="card year-total" id="year-total"></section>
+    <section class="months" id="months"></section>
+  </main>
+
   <button class="fab" id="add-btn">
     <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-    Add sale
+    <span id="add-label">Add sale</span>
   </button>
 
   <dialog id="sheet" class="sheet">
@@ -106,26 +132,77 @@
     </form>
   </dialog>
 
+  <dialog id="case-sheet" class="sheet">
+    <form id="case-form" method="dialog" novalidate>
+      <div class="sheet-head">
+        <button type="button" class="link" data-close>Cancel</button>
+        <h2 id="case-form-title">New case</h2>
+        <button type="submit" class="link strong">Save</button>
+      </div>
+      <div class="sheet-body">
+        <div class="field">
+          <span class="lbl">Date</span>
+          <input type="date" name="date" required>
+        </div>
+        <div class="field">
+          <span class="lbl">Submission type <em>*</em></span>
+          <div class="chips" id="type-chips"></div>
+        </div>
+        <label class="field">
+          <span class="lbl">Phone number</span>
+          <input type="tel" name="phone" inputmode="tel" autocomplete="off" placeholder="e.g. 012 345 6789">
+        </label>
+        <label class="field">
+          <span class="lbl">Case ID</span>
+          <input type="text" name="caseId" autocomplete="off" autocapitalize="characters" placeholder="e.g. CS-12345">
+        </label>
+        <label class="field">
+          <span class="lbl">Remarks</span>
+          <textarea name="remarks" rows="3" placeholder="Optional"></textarea>
+        </label>
+        <div class="field">
+          <span class="lbl">Attachments</span>
+          <div class="thumbs" id="case-photos"></div>
+          <label class="add-photo">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            Add photo
+            <input type="file" id="case-photo-input" accept="image/*" multiple hidden>
+          </label>
+        </div>
+        <p class="form-error" id="case-form-error" hidden></p>
+        <button type="button" class="danger-btn" id="case-delete-btn" hidden>Delete this case</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="menu" class="sheet small">
     <div class="sheet-head">
       <span></span><h2>Menu</h2>
       <button type="button" class="link" data-close>Done</button>
     </div>
     <div class="sheet-body menu-list">
-      <section class="menu-section">
-        <h3>Show on summary</h3>
+      <section class="menu-section" id="show-section">
+        <h3>Show on sales summary</h3>
         <p class="hint">Untick the ones you don't want in the daily summary. They stay available when you add a sale.</p>
         <span class="lbl">Customer</span>
         <div class="chips small" id="show-cust"></div>
         <span class="lbl">Plan</span>
         <div class="chips small" id="show-plan"></div>
       </section>
+      <section class="menu-section">
+        <h3>Submission types</h3>
+        <p class="hint">Add your own types here or in the case form. Removing a type doesn't change cases already saved with it.</p>
+        <div class="type-list" id="type-list"></div>
+        <button type="button" id="add-type-menu" class="as-link">+ Add a type</button>
+      </section>
       <h3 class="menu-h">Data</h3>
-      <button type="button" id="export-csv">Export this day as CSV</button>
+      <button type="button" id="export-csv">Export this day's sales as CSV</button>
       <button type="button" id="export-all-csv">Export all sales as CSV</button>
+      <button type="button" id="export-cases-csv">Export this day's cases as CSV</button>
+      <button type="button" id="export-all-cases-csv">Export all cases as CSV</button>
       <button type="button" id="backup">Back up everything (with photos)</button>
       <label class="as-btn">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label>
-      <p class="hint">Your sales are saved only on this device. Back up regularly so you don't lose them if you clear the browser or change phones.</p>
+      <p class="hint">Your sales and cases are saved only on this device. Back up regularly so you don't lose them if you clear the browser or change phones.</p>
     </div>
   </dialog>
 
