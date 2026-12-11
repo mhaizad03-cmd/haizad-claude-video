@@ -173,6 +173,7 @@ dialog { border: 0; padding: 0; color: var(--ink); }
 
 .field { display: flex; flex-direction: column; gap: 7px; }
 .lbl { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.lbl small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .lbl em { color: var(--danger); font-style: normal; }
 .field input, .field textarea {
   width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
@@ -188,6 +189,7 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   display: inline-block; padding: 9px 14px; border-radius: 12px; font-size: 15px; font-weight: 550;
   background: var(--surface); border: 1px solid var(--line); cursor: pointer; user-select: none;
 }
+.chip input:checked + span::before { content: "✓ "; }
 .chip input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .chip input:focus-visible + span { outline: 2px solid var(--brand-2); outline-offset: 2px; }
 

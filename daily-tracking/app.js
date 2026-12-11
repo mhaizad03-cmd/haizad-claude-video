@@ -5,6 +5,9 @@ const PLANS = ['C', 'D', '60SE', '80', '100', 'Supp', 'New', 'FWA', 'Convergence
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Customer/plan hold several choices (older sales saved a single one as text).
+const vals = (s, key) => (Array.isArray(s[key]) ? s[key] : s[key] ? [s[key]] : []);
+const has = (s, key, v) => vals(s, key).includes(v);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 // Local calendar date as YYYY-MM-DD (not UTC, so late-night sales land on the right day).
@@ -80,10 +83,11 @@ async function render() {
 
   const sales = (await db.byDate(state.date)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   $('#total').textContent = sales.length;
+  $('#total-word').textContent = sales.length === 1 ? 'sale' : 'sales';
 
   const countRow = (el, kind, options, key) => {
     el.innerHTML = options.map((o) => {
-      const n = sales.filter((s) => s[key] === o).length;
+      const n = sales.filter((s) => has(s, key, o)).length;
       const on = state.filter?.kind === kind && state.filter.value === o;
       return `<button class="count${n ? '' : ' zero'}${on ? ' on' : ''}" data-kind="${kind}" data-value="${esc(o)}">${esc(o)} <b>${n}</b></button>`;
     }).join('');
@@ -91,7 +95,7 @@ async function render() {
   countRow($('#cust-counts'), 'customer', CUSTOMERS, 'customer');
   countRow($('#plan-counts'), 'plan', PLANS, 'plan');
 
-  const shown = state.filter ? sales.filter((s) => s[state.filter.kind] === state.filter.value) : sales;
+  const shown = state.filter ? sales.filter((s) => has(s, state.filter.kind, state.filter.value)) : sales;
   const note = $('#filter-note');
   note.hidden = !state.filter;
   if (state.filter) {
@@ -111,7 +115,7 @@ async function render() {
     }).join('');
     const tel = (n) => `<a href="tel:${esc(n.replace(/[^\d+]/g, ''))}">${esc(n)}</a>`;
     return `<article class="card item" data-id="${s.id}">
-      <div class="item-top"><span class="tag">${esc(s.customer)}</span><span class="tag plan">${esc(s.plan)}</span><span class="time">${fmtTime(s.createdAt)}</span></div>
+      <div class="item-top">${vals(s, 'customer').map((v) => `<span class="tag">${esc(v)}</span>`).join('')}${vals(s, 'plan').map((v) => `<span class="tag plan">${esc(v)}</span>`).join('')}<span class="time">${fmtTime(s.createdAt)}</span></div>
       ${s.number || s.altNumber ? `<div class="nums">${s.number ? `<span>${tel(s.number)}</span>` : ''}${s.altNumber ? `<span><small>Alt</small> ${tel(s.altNumber)}</span>` : ''}</div>` : ''}
       ${s.remarks ? `<div class="remarks">${esc(s.remarks)}</div>` : ''}
       ${photos ? `<div class="thumbs">${photos}</div>` : ''}
@@ -134,7 +138,7 @@ let editing = null;   // record being edited, or null for new
 let formPhotos = [];  // [{ id, blob, url }]
 
 const chipHtml = (name, options) => options.map((o) =>
-  `<label class="chip"><input type="radio" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
+  `<label class="chip"><input type="checkbox" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
 $('#cust-chips').innerHTML = chipHtml('customer', CUSTOMERS);
 $('#plan-chips').innerHTML = chipHtml('plan', PLANS);
 
@@ -158,8 +162,9 @@ function openForm(rec = null) {
   // New sales get today's date automatically.
   form.date.value = rec ? rec.date : ymd();
   if (rec) {
-    form.querySelector(`input[name=customer][value="${CSS.escape(rec.customer)}"]`)?.click();
-    form.querySelector(`input[name=plan][value="${CSS.escape(rec.plan)}"]`)?.click();
+    for (const key of ['customer', 'plan']) {
+      for (const v of vals(rec, key)) { const el = form.querySelector(`input[name=${key}][value="${CSS.escape(v)}"]`); if (el) el.checked = true; }
+    }
     form.number.value = rec.number || '';
     form.altNumber.value = rec.altNumber || '';
     form.remarks.value = rec.remarks || '';
@@ -221,11 +226,11 @@ $('#form-photos').addEventListener('click', (e) => {
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(form);
-  const customer = fd.get('customer');
-  const plan = fd.get('plan');
+  const customer = fd.getAll('customer');
+  const plan = fd.getAll('plan');
   const err = $('#form-error');
-  if (!customer || !plan) {
-    err.textContent = !customer && !plan ? 'Please choose a customer type and a plan.' : !customer ? 'Please choose a customer type.' : 'Please choose a plan.';
+  if (!customer.length || !plan.length) {
+    err.textContent = !customer.length && !plan.length ? 'Please choose a customer type and a plan.' : !customer.length ? 'Please choose a customer type.' : 'Please choose a plan.';
     err.hidden = false;
     err.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
@@ -282,7 +287,7 @@ async function summaryText() {
   const sales = await db.byDate(state.date);
   const lines = [`Daily sales – ${fmtDate(state.date)}`, `Total: ${sales.length}`, ''];
   const block = (title, options, key) => {
-    const rows = options.map((o) => [o, sales.filter((s) => s[key] === o).length]).filter(([, n]) => n);
+    const rows = options.map((o) => [o, sales.filter((s) => has(s, key, o)).length]).filter(([, n]) => n);
     if (!rows.length) return;
     lines.push(title + ':');
     rows.forEach(([o, n]) => lines.push(`• ${o}: ${n}`));
@@ -317,7 +322,7 @@ function toCsv(sales) {
   const head = ['Date', 'Time', 'Customer', 'Plan', 'Number', 'Alternate number', 'Remarks', 'Photos'];
   const rows = sales
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
-    .map((s) => [s.date, fmtTime(s.createdAt), s.customer, s.plan, s.number, s.altNumber, s.remarks, (s.photos || []).length]);
+    .map((s) => [s.date, fmtTime(s.createdAt), vals(s, 'customer').join(' + '), vals(s, 'plan').join(' + '), s.number, s.altNumber, s.remarks, (s.photos || []).length]);
   // BOM so Excel opens it as UTF-8.
   return new Blob(['﻿' + [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
 }
