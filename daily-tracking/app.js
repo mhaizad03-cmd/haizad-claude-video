@@ -1,7 +1,8 @@
 'use strict';
 
-const CUSTOMERS = ['New', 'MNP', 'TR', 'PC', 'DS', 'PMJ', 'CD One Pro', 'CD One Ultra'];
-const PLANS = ['C', 'D', '60SE', '80', '100', 'Supp', 'New', 'FWA', 'Convergence', 'Fibre'];
+const CUSTOMERS = ['C', 'D', 'New', 'MNP', 'TR', 'PC', 'DS', 'PMJ', 'CD One Pro', 'CD One Ultra'];
+const PLANS = ['60SE', '80', '100', 'Supp', 'New', 'FWA', 'Convergence', 'Fibre'];
+const CD = ['C', 'D']; // customer C / D always come first on a sale
 // Case progress; cases saved before this existed count as In progress.
 const PROGRESS = ['In progress', 'Resolved', 'Rejected'];
 const progressOf = (c) => (PROGRESS.includes(c.progress) ? c.progress : 'In progress');
@@ -11,10 +12,20 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Customer/plan hold several choices (older sales saved a single one as text).
-const vals = (s, key) => (Array.isArray(s[key]) ? s[key] : s[key] ? [s[key]] : []);
+// C and D used to be plans; sales saved that way show them as customers.
+const raw = (s, key) => (Array.isArray(s[key]) ? s[key] : s[key] ? [s[key]] : []);
+const cdFirst = (list) => [...list.filter((v) => CD.includes(v)), ...list.filter((v) => !CD.includes(v))];
+const vals = (s, key) => {
+  if (key === 'plan') return raw(s, 'plan').filter((v) => !CD.includes(v));
+  if (key === 'customer') {
+    const c = raw(s, 'customer');
+    return cdFirst([...raw(s, 'plan').filter((v) => CD.includes(v) && !c.includes(v)), ...c]);
+  }
+  return raw(s, key);
+};
 const has = (s, key, v) => vals(s, key).includes(v);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-// Plan C shows blue and plan D yellow on saved sales.
+// Customer C shows blue and customer D yellow.
 const planClass = (p) => (p === 'C' ? ' plan-c' : p === 'D' ? ' plan-d' : '');
 
 // Local calendar date as YYYY-MM-DD (not UTC, so late-night records land on the right day).
@@ -165,7 +176,7 @@ async function renderSales() {
   list.innerHTML = shown.map((s) => {
     const photos = thumbs(s.photos);
     return `<article class="card item" data-store="sales" data-id="${s.id}">
-      <div class="item-top">${vals(s, 'customer').map((v) => `<span class="tag">${esc(v)}</span>`).join('')}${vals(s, 'plan').map((v) => `<span class="tag plan${planClass(v)}">${esc(v)}</span>`).join('')}<span class="time">${fmtTime(s.createdAt)}</span></div>
+      <div class="item-top">${vals(s, 'customer').map((v) => `<span class="tag${planClass(v)}">${esc(v)}</span>`).join('')}${vals(s, 'plan').map((v) => `<span class="tag plan">${esc(v)}</span>`).join('')}<span class="time">${fmtTime(s.createdAt)}</span></div>
       ${s.number || s.altNumber ? `<div class="nums">${s.number ? `<span>${tel(s.number)}</span>` : ''}${s.altNumber ? `<span><small>Alt</small> ${tel(s.altNumber)}</span>` : ''}</div>` : ''}
       ${s.remarks ? `<div class="remarks">${esc(s.remarks)}</div>` : ''}
       ${photos ? `<div class="thumbs">${photos}</div>` : ''}
@@ -252,7 +263,7 @@ async function renderReport() {
     ${best ? `<p class="hint">Best month: <b>${best.name}</b> with ${best.sales.length} ${best.sales.length === 1 ? 'sale' : 'sales'}</p>` : ''}`;
 
   const max = Math.max(1, ...months.map((m) => m.sales.length));
-  const chips = (rows, plan) => rows.map(([o, n]) => `<span class="count${plan ? planClass(o).replace(' plan-', ' count-') : ''}">${esc(o)} <b>${n}</b></span>`).join('');
+  const chips = (rows, colour) => rows.map(([o, n]) => `<span class="count${colour ? planClass(o).replace(' plan-', ' count-') : ''}">${esc(o)} <b>${n}</b></span>`).join('');
   $('#months').innerHTML = months.map((m) => {
     const current = year === now.getFullYear() && m.i === now.getMonth();
     const future = year > now.getFullYear() || (year === now.getFullYear() && m.i > now.getMonth());
@@ -268,8 +279,8 @@ async function renderReport() {
         <div><b>${m.sales.length}</b> ${m.sales.length === 1 ? 'sale' : 'sales'}</div>
       </div>
       <div class="bar"><i style="width:${(m.sales.length / max) * 100}%"></i></div>
-      ${cust.length ? `<div class="mrow"><span class="mlbl">Customer</span><div class="counts">${chips(cust)}</div></div>` : ''}
-      ${plan.length ? `<div class="mrow"><span class="mlbl">Plan</span><div class="counts">${chips(plan, true)}</div></div>` : ''}
+      ${cust.length ? `<div class="mrow"><span class="mlbl">Customer</span><div class="counts">${chips(cust, true)}</div></div>` : ''}
+      ${plan.length ? `<div class="mrow"><span class="mlbl">Plan</span><div class="counts">${chips(plan)}</div></div>` : ''}
       ${empty ? `<p class="hint">${future ? 'Not started yet.' : 'Nothing recorded.'}</p>` : ''}
     </article>`;
   }).join('');
@@ -363,20 +374,34 @@ const salePhotos = photoPicker($('#photo-input'), $('#form-photos'));
 let editing = null; // sale being edited, or null for new
 
 const chipHtml = (name, options, type = 'checkbox') => options.map((o) =>
-  `<label class="chip${name === 'plan' ? planClass(o) : ''}"><input type="${type}" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
+  `<label class="chip${name === 'customer' ? planClass(o) : ''}"><input type="${type}" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
 $('#cust-chips').innerHTML = chipHtml('customer', CUSTOMERS);
 $('#plan-chips').innerHTML = chipHtml('plan', PLANS);
+
+// Remember the order options are ticked in, so the sale shows them in that order.
+const picked = { customer: [], plan: [] };
+for (const box of [$('#cust-chips'), $('#plan-chips')]) {
+  box.addEventListener('change', (e) => {
+    const { name, value, checked } = e.target;
+    if (!picked[name]) return;
+    picked[name] = picked[name].filter((v) => v !== value);
+    if (checked) picked[name].push(value);
+  });
+}
 
 function openForm(rec = null) {
   editing = rec;
   form.reset();
   $('#form-error').hidden = true;
   $('#form-title').textContent = rec ? 'Edit sale' : 'New sale';
+  picked.customer = [];
+  picked.plan = [];
   $('#delete-btn').hidden = !rec;
   form.date.value = rec ? rec.date : ymd(); // new sales get today's date automatically
   if (rec) {
     for (const key of ['customer', 'plan']) {
       for (const v of vals(rec, key)) { const el = form.querySelector(`input[name=${key}][value="${CSS.escape(v)}"]`); if (el) el.checked = true; }
+      picked[key] = vals(rec, key);
     }
     form.number.value = rec.number || '';
     form.altNumber.value = rec.altNumber || '';
@@ -392,8 +417,9 @@ function closeForm() { sheet.close(); salePhotos.clear(); editing = null; }
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(form);
-  const customer = fd.getAll('customer');
-  const plan = fd.getAll('plan');
+  const inOrder = (key) => { const on = fd.getAll(key); return [...picked[key].filter((v) => on.includes(v)), ...on.filter((v) => !picked[key].includes(v))]; };
+  const customer = cdFirst(inOrder('customer'));
+  const plan = inOrder('plan');
   const err = $('#form-error');
   if (!customer.length || !plan.length) {
     return showError(err, !customer.length && !plan.length ? 'Please choose a customer type and a plan.' : !customer.length ? 'Please choose a customer type.' : 'Please choose a plan.');
