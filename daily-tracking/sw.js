@@ -1,4 +1,4 @@
-const CACHE = 'daily-tracking-v6';
+const CACHE = 'daily-tracking-v7';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './cloud.js', './firebase-config.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
