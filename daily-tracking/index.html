@@ -40,7 +40,7 @@
   <main class="main">
     <section class="card summary">
       <div class="total">
-        <div><b id="total">0</b><span>sales</span></div>
+        <div><b id="total">0</b><span id="total-word">sales</span></div>
         <button class="pill" id="today-btn" hidden>Back to today</button>
         <button class="pill" id="share-btn">Share summary</button>
       </div>
@@ -72,11 +72,11 @@
           <input type="date" name="date" required>
         </div>
         <div class="field">
-          <span class="lbl">Customer <em>*</em></span>
+          <span class="lbl">Customer <em>*</em> <small>(choose one or more)</small></span>
           <div class="chips" id="cust-chips"></div>
         </div>
         <div class="field">
-          <span class="lbl">Plan <em>*</em></span>
+          <span class="lbl">Plan <em>*</em> <small>(choose one or more)</small></span>
           <div class="chips" id="plan-chips"></div>
         </div>
         <label class="field">
