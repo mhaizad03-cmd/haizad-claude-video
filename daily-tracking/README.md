@@ -11,13 +11,14 @@ An installable app (PWA) for recording daily sales and submission cases.
   Choose which types and plans appear in the summary in the ⋯ menu (Show on sales summary).
 
 **Cases tab** (submission report cases)
-- Add a case: submission type (Request, Complain, or your own types), phone number, case ID,
-  remarks and photo attachments, dated today automatically.
+- Add a case: submission type (Request, Complain, or your own types), case progress (In progress,
+  Resolved, Rejected), phone number, case ID, remarks and photo attachments, dated today automatically.
+- The day's summary counts cases by type and by progress; tap a count to filter.
 - Add your own submission types with "+ New type" in the form, or manage them in the ⋯ menu.
 
 **Report tab**
-- Monthly report for January to December of any year: sales and cases per month, with counts
-  by customer type, plan and submission type, and a Share button for each month.
+- Monthly sales report for January to December of any year: sales per month, with counts
+  by customer type and plan, and a Share button for each month.
 
 Also: share a day's summary, export CSV (sales or cases, one day or all), backup/restore including photos.
 Works offline. Data is stored on the device only (IndexedDB), so back up regularly.

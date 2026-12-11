@@ -2,6 +2,10 @@
 
 const CUSTOMERS = ['New', 'MNP', 'TR', 'PC', 'DS', 'PMJ', 'CD One Pro', 'CD One Ultra'];
 const PLANS = ['C', 'D', '60SE', '80', '100', 'Supp', 'New', 'FWA', 'Convergence', 'Fibre'];
+// Case progress; cases saved before this existed count as In progress.
+const PROGRESS = ['In progress', 'Resolved', 'Rejected'];
+const progressOf = (c) => (PROGRESS.includes(c.progress) ? c.progress : 'In progress');
+const progressClass = (p) => ' progress-' + p.toLowerCase().replace(/\s+/g, '-');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -171,10 +175,14 @@ async function renderCases() {
 
   // Types in use that were later removed from the list still get counted.
   const types = [...caseTypes, ...new Set(cases.map((c) => c.type).filter((t) => t && !caseTypes.includes(t)))];
-  if (state.filter && (state.filter.kind !== 'type' || !types.includes(state.filter.value))) state.filter = null;
+  if (state.filter && !(state.filter.kind === 'type' && types.includes(state.filter.value))
+    && !(state.filter.kind === 'progress' && PROGRESS.includes(state.filter.value))) state.filter = null;
   $('#type-counts').innerHTML = types.map((t) => countBtn('type', t, cases.filter((c) => c.type === t).length)).join('');
+  $('#progress-counts').innerHTML = PROGRESS.map((p) => countBtn('progress', p, cases.filter((c) => progressOf(c) === p).length)
+    .replace('class="count', `class="count${progressClass(p)}`)).join('');
 
-  const shown = state.filter ? cases.filter((c) => c.type === state.filter.value) : cases;
+  const match = (c) => (state.filter.kind === 'progress' ? progressOf(c) === state.filter.value : c.type === state.filter.value);
+  const shown = state.filter ? cases.filter(match) : cases;
   renderFilterNote(shown.length);
 
   const list = $('#list');
@@ -185,7 +193,7 @@ async function renderCases() {
   list.innerHTML = shown.map((c) => {
     const photos = thumbs(c.photos);
     return `<article class="card item" data-store="cases" data-id="${c.id}">
-      <div class="item-top"><span class="tag">${esc(c.type)}</span><span class="time">${fmtTime(c.createdAt)}</span></div>
+      <div class="item-top"><span class="tag">${esc(c.type)}</span><span class="tag status${progressClass(progressOf(c))}">${esc(progressOf(c))}</span><span class="time">${fmtTime(c.createdAt)}</span></div>
       ${c.caseId ? `<div class="case-id"><small>Case ID</small>${esc(c.caseId)}</div>` : ''}
       ${c.phone ? `<div class="nums"><span>${tel(c.phone)}</span></div>` : ''}
       ${c.remarks ? `<div class="remarks">${esc(c.remarks)}</div>` : ''}
@@ -215,13 +223,10 @@ const caseCounts = (cases) => {
 };
 
 async function yearData(year) {
-  const [sales, cases] = await Promise.all([
-    db.range('sales', `${year}-01-01`, `${year}-12-31`),
-    db.range('cases', `${year}-01-01`, `${year}-12-31`),
-  ]);
+  const sales = await db.range('sales', `${year}-01-01`, `${year}-12-31`);
   return MONTHS.map((name, i) => {
     const prefix = `${year}-${pad(i + 1)}-`;
-    return { name, i, sales: sales.filter((s) => s.date.startsWith(prefix)), cases: cases.filter((c) => c.date.startsWith(prefix)) };
+    return { name, i, sales: sales.filter((s) => s.date.startsWith(prefix)) };
   });
 }
 
@@ -231,13 +236,11 @@ async function renderReport() {
   const months = await yearData(year);
   const now = new Date();
   const totalSales = months.reduce((a, m) => a + m.sales.length, 0);
-  const totalCases = months.reduce((a, m) => a + m.cases.length, 0);
   const best = months.reduce((b, m) => (m.sales.length > (b?.sales.length || 0) ? m : b), null);
 
   $('#year-total').innerHTML = `
     <div class="yt-row">
-      <div><b>${totalSales}</b><span>sales in ${year}</span></div>
-      <div><b>${totalCases}</b><span>cases</span></div>
+      <div><b>${totalSales}</b><span>${totalSales === 1 ? 'sale' : 'sales'} in ${year}</span></div>
     </div>
     ${best ? `<p class="hint">Best month: <b>${best.name}</b> with ${best.sales.length} ${best.sales.length === 1 ? 'sale' : 'sales'}</p>` : ''}`;
 
@@ -248,8 +251,7 @@ async function renderReport() {
     const future = year > now.getFullYear() || (year === now.getFullYear() && m.i > now.getMonth());
     const cust = countsFor(m.sales, 'customer', CUSTOMERS);
     const plan = countsFor(m.sales, 'plan', PLANS);
-    const types = caseCounts(m.cases);
-    const empty = !m.sales.length && !m.cases.length;
+    const empty = !m.sales.length;
     return `<article class="card month${current ? ' current' : ''}${future ? ' future' : ''}" id="month-${m.i}">
       <div class="month-head">
         <h3>${m.name}${current ? ' <small>This month</small>' : ''}</h3>
@@ -257,12 +259,10 @@ async function renderReport() {
       </div>
       <div class="month-nums">
         <div><b>${m.sales.length}</b> ${m.sales.length === 1 ? 'sale' : 'sales'}</div>
-        <div class="muted"><b>${m.cases.length}</b> ${m.cases.length === 1 ? 'case' : 'cases'}</div>
       </div>
       <div class="bar"><i style="width:${(m.sales.length / max) * 100}%"></i></div>
       ${cust.length ? `<div class="mrow"><span class="mlbl">Customer</span><div class="counts">${chips(cust)}</div></div>` : ''}
       ${plan.length ? `<div class="mrow"><span class="mlbl">Plan</span><div class="counts">${chips(plan, true)}</div></div>` : ''}
-      ${types.length ? `<div class="mrow"><span class="mlbl">Cases</span><div class="counts">${chips(types)}</div></div>` : ''}
       ${empty ? `<p class="hint">${future ? 'Not started yet.' : 'Nothing recorded.'}</p>` : ''}
     </article>`;
   }).join('');
@@ -270,11 +270,10 @@ async function renderReport() {
 
 async function monthText(year, i) {
   const m = (await yearData(year))[i];
-  const lines = [`Monthly report – ${m.name} ${year}`, `Sales: ${m.sales.length}`, `Cases: ${m.cases.length}`, ''];
+  const lines = [`Monthly report – ${m.name} ${year}`, `Sales: ${m.sales.length}`, ''];
   const block = (title, rows) => { if (!rows.length) return; lines.push(title + ':'); rows.forEach(([o, n]) => lines.push(`• ${o}: ${n}`)); lines.push(''); };
   block('Customer', countsFor(m.sales, 'customer', CUSTOMERS));
   block('Plan', countsFor(m.sales, 'plan', PLANS));
-  block('Cases', caseCounts(m.cases));
   return lines.join('\n').trim();
 }
 
@@ -453,6 +452,7 @@ function openCaseForm(rec = null) {
   $('#case-delete-btn').hidden = !rec;
   caseForm.date.value = rec ? rec.date : ymd(); // new cases get today's date automatically
   renderTypeChips(rec?.type);
+  caseForm.querySelector(`input[name=progress][value="${CSS.escape(rec ? progressOf(rec) : 'In progress')}"]`).checked = true;
   if (rec) {
     caseForm.phone.value = rec.phone || '';
     caseForm.caseId.value = rec.caseId || '';
@@ -464,6 +464,9 @@ function openCaseForm(rec = null) {
 }
 
 function closeCaseForm() { caseSheet.close(); casePhotos.clear(); editingCase = null; }
+
+$('#progress-chips').innerHTML = PROGRESS.map((p) =>
+  `<label class="chip${progressClass(p)}"><input type="radio" name="progress" value="${esc(p)}"><span>${esc(p)}</span></label>`).join('');
 
 $('#type-chips').addEventListener('click', (e) => {
   if (!e.target.closest('#add-type')) return;
@@ -485,6 +488,7 @@ caseForm.addEventListener('submit', async (e) => {
     createdAt: editingCase?.createdAt || now,
     updatedAt: now,
     type,
+    progress: fd.get('progress') || 'In progress',
     phone: fd.get('phone').trim(),
     caseId: fd.get('caseId').trim(),
     remarks: fd.get('remarks').trim(),
@@ -521,6 +525,7 @@ async function summaryText() {
     const cases = await db.byDate('cases', state.date);
     const lines = [`Submission cases – ${fmtDate(state.date)}`, `Total: ${cases.length}`, ''];
     block(lines, 'Type', caseCounts(cases));
+    block(lines, 'Progress', PROGRESS.map((p) => [p, cases.filter((c) => progressOf(c) === p).length]).filter(([, n]) => n));
     return lines.join('\n').trim();
   }
   const sales = await db.byDate('sales', state.date);
@@ -562,8 +567,8 @@ function csv(head, rows) {
 const byTime = (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt);
 const salesCsv = (sales) => csv(['Date', 'Time', 'Customer', 'Plan', 'Number', 'Alternate number', 'Remarks', 'Photos'],
   sales.sort(byTime).map((s) => [s.date, fmtTime(s.createdAt), vals(s, 'customer').join(' + '), vals(s, 'plan').join(' + '), s.number, s.altNumber, s.remarks, (s.photos || []).length]));
-const casesCsv = (cases) => csv(['Date', 'Time', 'Submission type', 'Case ID', 'Phone number', 'Remarks', 'Photos'],
-  cases.sort(byTime).map((c) => [c.date, fmtTime(c.createdAt), c.type, c.caseId, c.phone, c.remarks, (c.photos || []).length]));
+const casesCsv = (cases) => csv(['Date', 'Time', 'Submission type', 'Progress', 'Case ID', 'Phone number', 'Remarks', 'Photos'],
+  cases.sort(byTime).map((c) => [c.date, fmtTime(c.createdAt), c.type, progressOf(c), c.caseId, c.phone, c.remarks, (c.photos || []).length]));
 
 $('#export-csv').addEventListener('click', async () => download(`sales-${state.date}.csv`, salesCsv(await db.byDate('sales', state.date))));
 $('#export-all-csv').addEventListener('click', async () => download(`sales-all-${ymd()}.csv`, salesCsv(await db.all('sales'))));
