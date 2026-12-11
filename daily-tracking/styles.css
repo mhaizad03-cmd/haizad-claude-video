@@ -255,6 +255,15 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   padding: 9px 14px; border-radius: 12px; font-size: 15px; font-weight: 550;
   border: 1px dashed var(--muted); color: var(--brand-2);
 }
+/* Case progress: in progress amber, resolved green, rejected red */
+.tag.status { background: var(--surface-2); color: var(--ink); }
+.tag.progress-in-progress, .count.progress-in-progress.on { background: #f59e0b; color: #241500; }
+.tag.progress-resolved, .count.progress-resolved.on { background: #16a34a; color: #fff; }
+.tag.progress-rejected, .count.progress-rejected.on { background: #dc2626; color: #fff; }
+.count.progress-in-progress.on b, .count.progress-resolved.on b, .count.progress-rejected.on b { color: inherit; }
+.chip.progress-in-progress input:checked + span { background: #f59e0b; border-color: #f59e0b; color: #241500; }
+.chip.progress-resolved input:checked + span { background: #16a34a; border-color: #16a34a; color: #fff; }
+.chip.progress-rejected input:checked + span { background: #dc2626; border-color: #dc2626; color: #fff; }
 .type-list { display: flex; flex-direction: column; gap: 6px; }
 .type-row {
   display: flex; align-items: center; justify-content: space-between;
