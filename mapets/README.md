@@ -8,6 +8,10 @@ A minimalist, installable app for keeping your pets' info in one place:
 - **Weight trend** chart, light and dark mode, kg/lb, works offline
 - **Backup**: export to a JSON file and restore it
 - **Family sync** (optional): share the same pets with your partner, live, via Firebase
+- **Repeating reminders**, **photo gallery**, **attachments** (photos/PDFs) on records
+- **Expenses** with monthly/yearly totals by pet and category
+- **Who added it**, **feeding info**, **search**, and a **shareable pet summary** (text or PDF)
+- **Reminder notifications** (see below)
 
 Live: https://mhaizad03-cmd.github.io/haizad-claude-video/
 
@@ -24,6 +28,19 @@ With `firebase-config.js` left as `null`, MaPets works as a single-device app.
 
 Each device signs in anonymously. A family's id is its invite code: one person
 taps **Create a family**, the other taps **Join with a code**.
+
+## Reminder notifications (one time)
+
+A GitHub Actions job (`.github/workflows/reminders.yml`, code in `reminders/`) runs hourly
+and sends each device that turned notifications on one push notification per day,
+after 9am in that device's time zone, for anything due today, tomorrow, or overdue.
+
+It needs two repository secrets (Settings → Secrets and variables → Actions):
+
+- `FIREBASE_SERVICE_ACCOUNT`: Firebase → Project settings → Service accounts → Generate new private key (paste the whole JSON)
+- `VAPID_PRIVATE_KEY`: the private half of the key whose public half is in `mapets/app.js`
+
+Until both are set, the job does nothing.
 
 ## Run locally
 

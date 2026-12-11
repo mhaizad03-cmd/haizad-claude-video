@@ -2,9 +2,14 @@
 //
 // Layout in Firestore:
 //   users/{uid}                    { familyId }
-//   families/{familyId}            { members: [uid, ...], createdAt }
+//   families/{familyId}            { members: [uid, ...], createdAt,
+//                                    push: { uid: { sub, tz, name } },   // reminder notifications
+//                                    pushSent: { uid: 'YYYY-MM-DD' } }   // written by the reminder job
 //   families/{familyId}/pets/{id}
-//   families/{familyId}/records/{id}
+//   families/{familyId}/records/{id}   records, plus photos/documents marked { _file: true }
+//
+// Photos and documents live in the records collection (flagged with _file) so the
+// existing security rules cover them without any change in the Firebase console.
 //
 // The family code doubles as the family's document id. Only people who
 // know it can join (see firestore.rules).
@@ -14,11 +19,12 @@ const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/
 const { getAuth, onAuthStateChanged, signInAnonymously, connectAuthEmulator } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
 const {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
-  doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp,
+  doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp, deleteField,
 } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const COLLECTIONS = ['pets', 'records'];
+// Local list -> Firestore collection it is stored in.
+const KINDS = { pets: 'pets', records: 'records', files: 'records' };
 
 export const formatCode = (id) => (id ? `${id.slice(0, 5)}-${id.slice(5)}` : '');
 export const normalizeCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -30,6 +36,7 @@ function newCode() {
 
 const clean = (o) => JSON.parse(JSON.stringify(o)); // Firestore rejects undefined values
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+const OFFLINE = 'No connection. Try again when you are online.';
 
 /**
  * @param {object} config  Firebase web config
@@ -44,8 +51,8 @@ export function createSync(config, hooks) {
     connectFirestoreEmulator(db, config.emulatorHost, 8080);
   }
 
-  const status = { ready: false, familyId: null, members: 0, online: navigator.onLine, error: '' };
-  const known = { pets: new Map(), records: new Map() }; // id -> JSON last seen in the cloud
+  const status = { ready: false, familyId: null, members: 0, online: navigator.onLine, error: '', pushOn: false };
+  const known = { pets: new Map(), records: new Map(), files: new Map() }; // id -> JSON last seen in the cloud
   let unsubs = [];
   let uid = null;
 
@@ -58,7 +65,17 @@ export function createSync(config, hooks) {
   function stop() {
     unsubs.forEach((u) => u());
     unsubs = [];
-    COLLECTIONS.forEach((c) => known[c].clear());
+    Object.values(known).forEach((m) => m.clear());
+  }
+
+  function take(kind, docs) {
+    known[kind].clear();
+    const items = docs.map((d) => {
+      const data = { ...d.data(), id: d.id };
+      known[kind].set(d.id, JSON.stringify(clean(data)));
+      return data;
+    });
+    hooks.onData(kind, items);
   }
 
   function subscribe(familyId) {
@@ -66,45 +83,41 @@ export function createSync(config, hooks) {
     status.familyId = familyId;
     emit();
     unsubs.push(onSnapshot(doc(db, 'families', familyId), (snap) => {
-      status.members = snap.data()?.members?.length || 0;
+      const data = snap.data() || {};
+      status.members = data.members?.length || 0;
+      status.pushOn = !!data.push?.[uid];
       status.error = '';
       emit();
     }, fail));
-    for (const c of COLLECTIONS) {
-      unsubs.push(onSnapshot(collection(db, 'families', familyId, c), (snap) => {
-        known[c].clear();
-        const items = snap.docs.map((d) => {
-          const data = { ...d.data(), id: d.id };
-          known[c].set(d.id, JSON.stringify(clean(data)));
-          return data;
-        });
-        hooks.onData(c, items);
-      }, fail));
-    }
+    unsubs.push(onSnapshot(collection(db, 'families', familyId, 'pets'), (snap) => take('pets', snap.docs), fail));
+    unsubs.push(onSnapshot(collection(db, 'families', familyId, 'records'), (snap) => {
+      take('records', snap.docs.filter((d) => !d.data()._file));
+      take('files', snap.docs.filter((d) => d.data()._file));
+    }, fail));
   }
 
   /** Write whatever changed locally since the last cloud snapshot. */
   function push(state) {
     if (!status.familyId) return;
-    for (const c of COLLECTIONS) {
-      const local = new Map(state[c].map((item) => [item.id, clean(item)]));
+    for (const [kind, coll] of Object.entries(KINDS)) {
+      const local = new Map((state[kind] || []).map((item) => [item.id, clean(kind === 'files' ? { ...item, _file: true } : item)]));
       for (const [id, item] of local) {
         const json = JSON.stringify(item);
-        if (known[c].get(id) === json) continue;
-        known[c].set(id, json);
-        setDoc(doc(db, 'families', status.familyId, c, id), item).catch(fail);
+        if (known[kind].get(id) === json) continue;
+        known[kind].set(id, json);
+        setDoc(doc(db, 'families', status.familyId, coll, id), item).catch(fail);
       }
-      for (const id of [...known[c].keys()]) {
+      for (const id of [...known[kind].keys()]) {
         if (local.has(id)) continue;
-        known[c].delete(id);
-        deleteDoc(doc(db, 'families', status.familyId, c, id)).catch(fail);
+        known[kind].delete(id);
+        deleteDoc(doc(db, 'families', status.familyId, coll, id)).catch(fail);
       }
     }
   }
 
   async function createFamily(state) {
     const id = newCode();
-    await withTimeout(setDoc(doc(db, 'families', id), { members: [uid], createdAt: serverTimestamp() }), 15000, 'No connection. Try again when you are online.');
+    await withTimeout(setDoc(doc(db, 'families', id), { members: [uid], createdAt: serverTimestamp() }), 15000, OFFLINE);
     await setDoc(doc(db, 'users', uid), { familyId: id });
     subscribe(id);
     push(state);
@@ -115,7 +128,7 @@ export function createSync(config, hooks) {
     const id = normalizeCode(code);
     if (id.length !== 10) throw new Error('Codes have 10 letters and numbers.');
     try {
-      await withTimeout(updateDoc(doc(db, 'families', id), { members: arrayUnion(uid) }), 15000, 'No connection. Try again when you are online.');
+      await withTimeout(updateDoc(doc(db, 'families', id), { members: arrayUnion(uid) }), 15000, OFFLINE);
     } catch (e) {
       if (/permission|not.?found|no document/i.test(e.code || e.message)) throw new Error('That code doesn’t match a family. Check it and try again.');
       throw e;
@@ -128,13 +141,30 @@ export function createSync(config, hooks) {
 
   async function leaveFamily() {
     const id = status.familyId;
+    if (id && status.pushOn) await removePush().catch(() => {});
     stop();
     status.familyId = null;
     status.members = 0;
+    status.pushOn = false;
     emit();
     if (!id) return;
     await setDoc(doc(db, 'users', uid), { familyId: null }).catch(fail);
     await updateDoc(doc(db, 'families', id), { members: arrayRemove(uid) }).catch(fail);
+  }
+
+  /** Register this device for reminder notifications. */
+  async function setPush(sub, tz, name) {
+    if (!status.familyId) throw new Error('Join or create a family first.');
+    await withTimeout(updateDoc(doc(db, 'families', status.familyId), {
+      [`push.${uid}`]: { sub: clean(sub), tz, name: name || '', updatedAt: Date.now() },
+    }), 15000, OFFLINE);
+  }
+
+  async function removePush() {
+    if (!status.familyId) return;
+    await withTimeout(updateDoc(doc(db, 'families', status.familyId), {
+      [`push.${uid}`]: deleteField(), [`pushSent.${uid}`]: deleteField(),
+    }), 15000, OFFLINE);
   }
 
   onAuthStateChanged(auth, async (user) => {
@@ -149,5 +179,5 @@ export function createSync(config, hooks) {
     emit();
   });
 
-  return { push, createFamily, joinFamily, leaveFamily, status: () => ({ ...status }) };
+  return { push, createFamily, joinFamily, leaveFamily, setPush, removePush, status: () => ({ ...status }) };
 }

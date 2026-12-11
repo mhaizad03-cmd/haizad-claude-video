@@ -1,4 +1,4 @@
-const CACHE = 'mapets-v4';
+const CACHE = 'mapets-v5';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './sync.js', './firebase-config.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
@@ -43,4 +43,29 @@ self.addEventListener('fetch', (e) => {
       return cached || fresh;
     })
   );
+});
+
+// Reminder notifications sent by the daily job (.github/workflows/reminders.yml).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'MaPets', {
+    body: d.body || '',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    tag: d.tag || 'mapets-due',
+    data: { url: d.url || './#/upcoming' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './#/upcoming', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if ('focus' in w) { await w.focus(); if ('navigate' in w) w.navigate(url).catch(() => {}); return; }
+    }
+    await self.clients.openWindow(url);
+  })());
 });

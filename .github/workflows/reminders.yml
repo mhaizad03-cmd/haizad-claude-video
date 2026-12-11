@@ -1,0 +1,43 @@
+name: Pet reminders
+
+# Every hour, send MaPets due-date notifications to devices where it is past 9am
+# and they haven't had today's reminder yet. See reminders/send-reminders.mjs.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # only used to keep this schedule switched on
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: reminders/package-lock.json
+      - name: Install
+        working-directory: reminders
+        run: npm ci --no-audit --no-fund
+      - name: Send reminders
+        working-directory: reminders
+        run: node send-reminders.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      # GitHub pauses scheduled workflows after 60 days without repository activity.
+      - name: Keep the schedule switched on
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/reminders.yml/enable" || true
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,11 @@
+{
+  "name": "mapets-reminders",
+  "private": true,
+  "type": "module",
+  "description": "Sends MaPets due-date reminders as push notifications. Run by .github/workflows/reminders.yml.",
+  "scripts": { "start": "node send-reminders.mjs" },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "web-push": "^3.6.7"
+  }
+}
