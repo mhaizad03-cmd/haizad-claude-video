@@ -1,9 +1,9 @@
 // Sends MaPets reminder notifications.
 //
-// Runs every hour (see .github/workflows/reminders.yml). For every device that turned
-// notifications on, once it is NOTIFY_HOUR or later in that device's time zone, it sends
-// one notification listing what is due that day, tomorrow, or overdue, then remembers
-// that it has done so for that date.
+// Runs every 15 minutes (see .github/workflows/reminders.yml). For every device that turned
+// notifications on, once it is past that device's chosen reminder time (default 09:00, in its
+// own time zone), it sends one notification listing what is due that day, tomorrow, or overdue,
+// then remembers that it has done so for that date.
 //
 // Secrets (GitHub → Settings → Secrets and variables → Actions):
 //   FIREBASE_SERVICE_ACCOUNT  the JSON key from Firebase → Project settings → Service accounts
@@ -19,7 +19,7 @@ const webpush = webpushModule.default ?? webpushModule;
 
 const VAPID_PUBLIC_KEY = 'BNDb_h9N_aYuHgYZACdg1mf3WrSnbVo3SGG3XqPcoW9cg3jYTjh1WtpMtT_YDU5sMjiko0QP_xcN-uR-WNzmbWk';
 const SITE = 'https://mhaizad03-cmd.github.io/haizad-claude-video/mapets/';
-const NOTIFY_HOUR = Number(process.env.NOTIFY_HOUR || 9);
+const DEFAULT_TIME = '09:00';
 const OVERDUE_DAYS = [1, 3, 7, 14, 30];
 const DRY = process.env.DRY_RUN === '1';
 const emulator = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -39,17 +39,23 @@ const now = process.env.NOW ? new Date(process.env.NOW) : new Date();
 
 function localNow(tz) {
   let f;
-  try { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }); }
-  catch { f = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }); }
+  const opts = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  try { f = new Intl.DateTimeFormat('en-CA', { ...opts, timeZone: tz }); }
+  catch { f = new Intl.DateTimeFormat('en-CA', { ...opts, timeZone: 'UTC' }); }
   const p = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
 }
+
+const toMinutes = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : toMinutes(DEFAULT_TIME);
+};
 
 const dayNum = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 
-function describe(days) {
+function describe(days, repeat) {
   if (days === 0) return 'due today';
-  if (days === 1) return 'due tomorrow';
+  if (days === 1) return repeat === '1d' ? null : 'due tomorrow'; // daily items: no heads-up the day before
   if (days < 0 && OVERDUE_DAYS.includes(-days)) return -days === 1 ? '1 day overdue' : `${-days} days overdue`;
   return null;
 }
@@ -88,12 +94,12 @@ for (const fam of families.docs) {
   // Only read the family's records if some device is due for its daily check.
   const due = devices
     .map(([uid, dev]) => ({ uid, dev, local: localNow(dev.tz || 'UTC') }))
-    .filter(({ uid, local }) => local.hour >= NOTIFY_HOUR && data.pushSent?.[uid] !== local.date);
+    .filter(({ uid, dev, local }) => local.minutes >= toMinutes(dev.time) && data.pushSent?.[uid] !== local.date);
   if (!due.length) continue;
 
   const [petsSnap, recSnap] = await Promise.all([
     fam.ref.collection('pets').select('name').get(),
-    fam.ref.collection('records').where('dueDate', '>', '').select('dueDate', 'title', 'type', 'petId').get(),
+    fam.ref.collection('records').where('dueDate', '>', '').select('dueDate', 'title', 'type', 'petId', 'repeat').get(),
   ]);
   const pets = new Map(petsSnap.docs.map((d) => [d.id, d.get('name') || 'Your pet']));
   const records = recSnap.docs.map((d) => d.data()).filter((r) => pets.has(r.petId));
@@ -103,7 +109,7 @@ for (const fam of families.docs) {
     checked++;
     updates[`pushSent.${uid}`] = local.date;
     const items = records
-      .map((r) => ({ r, when: describe(dayNum(r.dueDate) - dayNum(local.date)) }))
+      .map((r) => ({ r, when: describe(dayNum(r.dueDate) - dayNum(local.date), r.repeat) }))
       .filter((x) => x.when)
       .sort((a, b) => a.r.dueDate.localeCompare(b.r.dueDate))
       .map(({ r, when }) => ({ pet: pets.get(r.petId), title: r.title || 'Reminder', when }));

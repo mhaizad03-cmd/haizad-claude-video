@@ -4,7 +4,12 @@ const APP_VERSION = '2.0.0';
 
 // Public key for reminder notifications (the private half is a GitHub Actions secret).
 const VAPID_PUBLIC_KEY = 'BNDb_h9N_aYuHgYZACdg1mf3WrSnbVo3SGG3XqPcoW9cg3jYTjh1WtpMtT_YDU5sMjiko0QP_xcN-uR-WNzmbWk';
-const NOTIFY_HOUR = '9am';
+const DEFAULT_NOTIFY_TIME = '09:00';
+const notifyTime = () => state.settings.notifyTime || Sync.status?.pushTime || DEFAULT_NOTIFY_TIME;
+function fmtTime(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, h, m));
+}
 
 /* =========================================================
    Storage — a single state object kept in IndexedDB
@@ -127,7 +132,7 @@ const TYPES = {
 const typeOf = (r) => TYPES[r.type] || TYPES.note;
 
 const REPEATS = {
-  '': 'Doesn’t repeat', '1w': 'Every week', '2w': 'Every 2 weeks', '1m': 'Every month', '2m': 'Every 2 months',
+  '': 'Doesn’t repeat', '1d': 'Every day', '1w': 'Every week', '2w': 'Every 2 weeks', '1m': 'Every month', '2m': 'Every 2 months',
   '3m': 'Every 3 months', '6m': 'Every 6 months', '1y': 'Every year',
 };
 
@@ -191,7 +196,8 @@ const daysUntil = (s) => Math.round((parseISO(s) - parseISO(todayISO())) / 864e5
 function addInterval(iso, rep) {
   const d = parseISO(iso);
   const n = parseInt(rep, 10);
-  if (rep.endsWith('w')) d.setDate(d.getDate() + n * 7);
+  if (rep.endsWith('d')) d.setDate(d.getDate() + n);
+  else if (rep.endsWith('w')) d.setDate(d.getDate() + n * 7);
   else {
     const months = rep.endsWith('y') ? n * 12 : n;
     const day = d.getDate();
@@ -783,8 +789,11 @@ function notifySection() {
       : 'Allow notifications for this site in your browser settings, then come back.');
   } else {
     body = `<label class="row switch-row" style="padding-left:16px">${icon('bell')}<span class="row-main"><span class="row-title" style="font-weight:500">Due-date reminders</span>
-        <span class="row-sub wrap">${s.pushOn ? `On · sent around ${NOTIFY_HOUR} when something is due, the day before, and if it’s overdue` : 'Get a notification when a vaccine, medication or visit is due'}</span></span>
-        <input type="checkbox" data-action="toggle-push" ${s.pushOn ? 'checked' : ''}><i></i></label>`;
+        <span class="row-sub wrap">${s.pushOn ? 'On · when something is due, the day before, and if it’s overdue' : 'Get a notification when a vaccine, medication or visit is due'}</span></span>
+        <input type="checkbox" data-action="toggle-push" ${s.pushOn ? 'checked' : ''}><i></i></label>
+      <label class="row field-row"><span class="row-main"><span class="row-title" style="font-weight:500">Reminder time</span>
+        <span class="row-sub">Every day at ${esc(fmtTime(notifyTime()))}</span></span>
+        <input type="time" name="notifyTime" class="inline-select" value="${esc(notifyTime())}" step="300"></label>`;
   }
   return `<div class="section-head"><h2>Notifications</h2></div><div class="list">${body}</div>`;
 }
@@ -1293,9 +1302,9 @@ async function enablePush(toggle) {
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC_KEY) });
-    await Sync.api.setPush(sub.toJSON(), Intl.DateTimeFormat().resolvedOptions().timeZone, me());
+    await Sync.api.setPush(sub.toJSON(), Intl.DateTimeFormat().resolvedOptions().timeZone, me(), notifyTime());
     reg.showNotification('Notifications are on', {
-      body: `MaPets will remind you around ${NOTIFY_HOUR} when something is due.`,
+      body: `MaPets will remind you around ${fmtTime(notifyTime())} when something is due.`,
       icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'mapets-welcome',
     }).catch(() => {});
     toast('Notifications are on');
@@ -1513,7 +1522,16 @@ document.addEventListener('click', async (e) => {
 
 view.addEventListener('change', async (e) => {
   const t = e.target;
-  if (t.name === 'unit' || t.name === 'currency') {
+  if (t.name === 'notifyTime') {
+    if (!/^\d{2}:\d{2}$/.test(t.value)) return;
+    state.settings.notifyTime = t.value;
+    await DB.set('state', state);
+    if (Sync.status?.pushOn) {
+      try { await Sync.api.setPushTime(t.value); toast(`Reminders will come at ${fmtTime(t.value)}`); }
+      catch (err) { toast(err.message || 'Could not change the time'); }
+    }
+    render();
+  } else if (t.name === 'unit' || t.name === 'currency') {
     state.settings[t.name] = t.value;
     await persist();
     render();

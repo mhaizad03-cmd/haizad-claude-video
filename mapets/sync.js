@@ -86,6 +86,7 @@ export function createSync(config, hooks) {
       const data = snap.data() || {};
       status.members = data.members?.length || 0;
       status.pushOn = !!data.push?.[uid];
+      status.pushTime = data.push?.[uid]?.time || '';
       status.error = '';
       emit();
     }, fail));
@@ -153,10 +154,19 @@ export function createSync(config, hooks) {
   }
 
   /** Register this device for reminder notifications. */
-  async function setPush(sub, tz, name) {
+  async function setPush(sub, tz, name, time) {
     if (!status.familyId) throw new Error('Join or create a family first.');
     await withTimeout(updateDoc(doc(db, 'families', status.familyId), {
-      [`push.${uid}`]: { sub: clean(sub), tz, name: name || '', updatedAt: Date.now() },
+      [`push.${uid}`]: { sub: clean(sub), tz, name: name || '', time: time || '09:00', updatedAt: Date.now() },
+    }), 15000, OFFLINE);
+  }
+
+  /** Change the time of day this device gets its reminders ("HH:MM", its own time zone). */
+  async function setPushTime(time) {
+    if (!status.familyId || !status.pushOn) return;
+    await withTimeout(updateDoc(doc(db, 'families', status.familyId), {
+      [`push.${uid}.time`]: time,
+      [`push.${uid}.tz`]: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }), 15000, OFFLINE);
   }
 
@@ -179,5 +189,5 @@ export function createSync(config, hooks) {
     emit();
   });
 
-  return { push, createFamily, joinFamily, leaveFamily, setPush, removePush, status: () => ({ ...status }) };
+  return { push, createFamily, joinFamily, leaveFamily, setPush, setPushTime, removePush, status: () => ({ ...status }) };
 }

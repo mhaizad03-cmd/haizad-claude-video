@@ -1,10 +1,10 @@
 name: Pet reminders
 
-# Every hour, send MaPets due-date notifications to devices where it is past 9am
-# and they haven't had today's reminder yet. See reminders/send-reminders.mjs.
+# Every 15 minutes, send MaPets due-date notifications to devices where it is past their
+# chosen reminder time and they haven't had today's reminder yet. See reminders/send-reminders.mjs.
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '2,17,32,47 * * * *'
   workflow_dispatch:
 
 permissions:

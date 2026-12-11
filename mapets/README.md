@@ -31,9 +31,9 @@ taps **Create a family**, the other taps **Join with a code**.
 
 ## Reminder notifications (one time)
 
-A GitHub Actions job (`.github/workflows/reminders.yml`, code in `reminders/`) runs hourly
+A GitHub Actions job (`.github/workflows/reminders.yml`, code in `reminders/`) runs every 15 minutes
 and sends each device that turned notifications on one push notification per day,
-after 9am in that device's time zone, for anything due today, tomorrow, or overdue.
+after its chosen reminder time (default 9:00, in its own time zone), for anything due today, tomorrow, or overdue.
 
 It needs two repository secrets (Settings → Secrets and variables → Actions):
 
